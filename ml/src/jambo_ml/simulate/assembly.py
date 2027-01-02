@@ -257,6 +257,7 @@ from jambo_ml.simulate.world.wrong_boxes import (
     wrong_box_share,
 )
 from jambo_ml.simulate.world.wrong_rings import Alike, all_alike, rung_up_as, wrong_share
+from jambo_ml.simulate.world.year_memory import year_memory
 
 
 @dataclass(frozen=True)
@@ -597,6 +598,11 @@ class WorldOptions:
     # five never looks. Off, the slowest shoe is kept full until a new one pushes it out. It needs
     # core_styles, which says what sells all year, and range_drops, by which it leaves in the end.
     slow_shoes: bool = False
+    # An owner also goes by what a size sold in the year before the last weeks, as much as by 4 to
+    # 12 weeks that they see, each owner their own (ml/docs/world/YEAR-MEMORY.md). Three in ten do
+    # not. Off, every owner goes by the last two to eight weeks alone. It needs core_styles, which
+    # says what sells all year.
+    year_memory: bool = False
     # Whether as much comes back as to a shop with a door, 2 to 16%, within the shop's own window,
     # and mostly not worn (world/sound_returns.py). Off, a shop draws any share up to 40%.
     sound_returns: bool = False
@@ -1111,6 +1117,11 @@ class WorldOptions:
             raise ValueError(
                 "slow_shoes is about all-year shoes that run out of sizes and leave. It needs "
                 "core_styles and range_drops"
+            )
+        if self.year_memory and not self.core_styles:
+            raise ValueError(
+                "year_memory is about all-year shoes and what they sold a year ago. It needs "
+                "core_styles"
             )
         if self.plans_by_sales and not (
             self.fits_its_sales
@@ -3260,6 +3271,10 @@ def world_store(
         if options.slow_shoes:
             slow = slow_shoes(seed, store.store_id)
             resolved["slow_shoes"] = asdict(slow)
+        remembers = None
+        if options.year_memory:
+            remembers = year_memory(seed, store.store_id)
+            resolved["year_memory"] = asdict(remembers)
         planned_week_cents = goods = 0.0
         pay_plan = None
         if options.owner_pay or options.season_orders:
@@ -3442,6 +3457,7 @@ def world_store(
             planned_goods_cents=goods,
             pay_plan=pay_plan,
             slow_shoes=slow,
+            year_memory=remembers,
             credit_line=options.credit_line,
             fair_beliefs=options.fair_beliefs,
             nearest_box=options.nearest_box,

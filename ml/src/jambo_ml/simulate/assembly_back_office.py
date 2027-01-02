@@ -271,6 +271,7 @@ from jambo_ml.simulate.world.two_sellers import (
     second_seller,
 )
 from jambo_ml.simulate.world.wins_back import WinsBack, visits_factor, win_back_bills, wins_back
+from jambo_ml.simulate.world.year_memory import YEAR_DAYS, Before, YearMemory, what_it_sold_before
 
 # --- INTERIM values: the world has no generator for these yet (see handoff-for-ishnoor.md) ---
 
@@ -577,6 +578,9 @@ class WorldBackOffice:
     pay_plan: PayPlan | None = None
     # When this owner stops refilling an all-year shoe that hardly sells. None: no owner does.
     slow_shoes: SlowShoes | None = None
+    # How much this owner goes by what a size sold in the year before the last weeks. None: no owner
+    # remembers a year.
+    year_memory: YearMemory | None = None
     # Whether this shop may have a card or a credit line for bills that the bank does not cover. It
     # needs owner_pay, for the limit goes by planned_week_cents.
     credit_line: bool = False
@@ -784,6 +788,13 @@ class WorldBackOffice:
     _far_cents: int = field(init=False, default=0)
     # With slow_shoes: the items that the owner does not refill tonight.
     _slow: frozenset[tuple[str, str]] = field(init=False, default=frozenset())
+    # With year_memory: each evening of the year before the days looked back on, with what was there
+    # and what was sold that day. Then how often each size is in them, and its sales in them.
+    _year: deque[tuple[date, frozenset[str], Counter[str]]] = field(
+        init=False, default_factory=deque
+    )
+    _year_there: Counter[str] = field(init=False, default_factory=Counter)
+    _year_sold: Counter[str] = field(init=False, default_factory=Counter)
     # The units that tonight's buys for a season were meant to have.
     _season_wants: dict[str, int] = field(init=False, default_factory=dict)
     # When the books were last brought up to date. Sales entered from then on are not in them.
@@ -4045,6 +4056,8 @@ class WorldBackOffice:
             for row in self._known(today)
             if row.launch <= today and visible.recorded_units(row.variant_id) > 0
         )
+        if self.year_memory is not None and len(self._in_stock) == self._in_stock.maxlen:
+            self._remember(*self._in_stock[0], visible)
         self._in_stock.append((today, frozenset(in_stock)))
         if self._proof is not None:
             self._had_stock.append(self._in_stock[-1])
@@ -4052,6 +4065,37 @@ class WorldBackOffice:
         self._think_of_the_hits(today, visible)
         if self._core_rule is not None:
             self._look_back_on_seasons(today, visible, self._in_stock[-1][1])
+
+    def _remember(self, day: date, there: frozenset[str], visible: Visible) -> None:
+        """Keep an evening that this owner no longer looks back on, for a year less those days."""
+        sold: Counter[str] = Counter()
+        for sale in visible.sales_on(day):
+            sold[sale.variant_id] += sale.units
+        self._year.append((day, there, sold))
+        self._year_there.update(there)
+        self._year_sold.update(sold)
+        if len(self._year) > YEAR_DAYS - self.policy.habits.look_back_days:
+            _, there, sold = self._year.popleft()
+            self._year_there.subtract(there)
+            self._year_sold.subtract(sold)
+
+    def _before(self, row: Variant) -> Before | None:
+        """What the store's records say of this size before the days that the owner looks back on.
+
+        For an all-year shoe only. INTERIM: the records begin on the run's first day, so an older
+        shop has no last year before it has lived one. And what sold at a lower price counts as it
+        does in the last weeks: in full.
+        """
+        if self.year_memory is None or self.buying_rule != "owner" or not self._year:
+            return None
+        if (row.style_id, row.color) in self._seasons_begin:
+            return None
+        name, last = row.variant_id, self._year[-1][0]
+        days = (last - max(self._year[0][0], row.launch)).days + 1
+        if days < 1:
+            return None
+        sold, evenings = self._year_sold[name], self._year_there[name]
+        return what_it_sold_before(self.year_memory, sold=sold, evenings=evenings, days=days)
 
     def _look_back_on_seasons(self, today: date, visible: Visible, there: frozenset[str]) -> None:
         """Count what each item sells in its season, and remember it when the season is over."""
@@ -4316,6 +4360,7 @@ class WorldBackOffice:
             season=self._season_buy(row, today),
             out_of_season=self._sold_out_of_season(row, today),
             last_season=self._last_season.get((row.style_id, row.color)),
+            before=self._before(row),
         )
         return line if self._around is None else self._or_elsewhere(line, row, today)
 

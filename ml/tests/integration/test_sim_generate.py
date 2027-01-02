@@ -349,6 +349,7 @@ NEEDS = {
         "steady_start",
     ),
     "slow_shoes": ("core_styles", "range_drops"),
+    "year_memory": ("core_styles",),
     "sale_ladder": ("core_styles", "reasoned_sales"),
     "steady_hours": ("fixed_costs", "staff_roster", "paid_cover"),
     "quiet_hours": ("fixed_costs", "staff_roster", "busy_floor", "owner_evenings"),

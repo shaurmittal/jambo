@@ -159,7 +159,7 @@ def test_switched_off_the_manifest_says_what_it_said() -> None:
         assert options.pop("markdown_response_share") is None  # it came after too
         # The settings of the realism rebuild, all off.
         for name in (
-            "owner_leaves plans_by_sales settled_mix pay_by_books slow_shoes "
+            "owner_leaves plans_by_sales settled_mix pay_by_books slow_shoes year_memory "
             "fits_its_sales sale_ladder steady_hours tired_owner quiet_hours wall_room pays_first "
             "goods tag_price price_elsewhere worn_range sale_draws local_trade stock_costs "
             "owner_hears supplier_ends_it counts_are_work shared_shoppers "
