@@ -108,6 +108,41 @@ def _wishes(wants: Request) -> set[str]:
     return {one for wish in both for one in (wish.first_choice, *wish.alternatives)}
 
 
+def check_who_moves_on(
+    scenario: StoreScenario, made: DayDemand, now: DayDemand, there: Set[str]
+) -> None:
+    """Refuse a day on which somebody forgets a shoe that is there, wants one instead that is not,
+    or comes who was not among those the demand source made."""
+    shoes = scenario.shoes
+    on_the_wall = {shoes[variant_id] for variant_id in there}
+    before = {request.request_id: request for request in made.requests}
+    ids = [request.request_id for request in now.requests]
+    right = replace(now, requests=made.requests) == made and len(ids) == len(set(ids))
+    right &= ids == [name for name in before if name in set(ids)]
+
+    def may_want(was: Request, is_now: Request) -> bool:
+        if was.first_choice == is_now.first_choice:
+            return was.alternatives == is_now.alternatives
+        return (
+            shoes[was.first_choice] not in on_the_wall
+            and shoes.get(is_now.first_choice) in on_the_wall
+        )
+
+    now_by_id = {request.request_id: request for request in now.requests}
+    for name, was in before.items():
+        wishes = [was] if was.second is None else [was, was.second]
+        is_now = now_by_id.get(name)
+        if is_now is None:
+            right &= shoes[was.first_choice] not in on_the_wall
+            continue
+        # Who forgot the first thing can have come for the second alone.
+        right &= any(may_want(one, is_now) for one in wishes)
+        if is_now.second is not None:
+            right &= was.second is not None and may_want(was.second, is_now.second)
+    if not right:
+        raise ValueError(f"{scenario.store.store_id}: shoppers forgot what is there")
+
+
 def check_who_asks(
     scenario: StoreScenario, made: DayDemand, said: WallDemand, there: Set[str]
 ) -> None:

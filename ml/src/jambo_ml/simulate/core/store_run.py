@@ -55,6 +55,7 @@ from jambo_ml.simulate.core.checks import (
     check_who_asks,
     check_who_comes,
     check_who_comes_again,
+    check_who_moves_on,
     check_who_waits,
     offered_on,
 )
@@ -609,6 +610,9 @@ class StoreRun:
             # To a shopper it is as if it had gone yesterday.
             last_there |= dict.fromkeys(back, day.day - timedelta(days=1))
         said = self.scenario.wall.who_asks(day, made, dict(self.discount_bps), last_there)
+        if said.made is not None:
+            check_who_moves_on(self.scenario, made, said.made, there)
+            made = said.made
         check_who_asks(self.scenario, made, said, there)
         self.wanted_today = said.wanted
         self.on_the_wall = {self.scenario.shoes[variant_id] for variant_id in there}
