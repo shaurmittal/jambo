@@ -1,5 +1,7 @@
 # An owner who remembers last year
 
+> **Answered on 2 January 2027, and it stays off.** Shaurya: "the owners looks back a few weeks usually. but for specific items, they may look back a season or so (for eg winter clothes or some particular seasonal items)". That is how the world works *without* this setting. Here 70 of 100 owners also go by last year for all-year shoes, and "usually" leaves room for a few. Do not turn it on as it is drawn.
+
 **The setting is `year_memory`, off by default. It needs `core_styles`.** The code is `world/year_memory.py`, with one optional argument in `world/merchant.py` (`before`) and one in `world/buying.py`.
 
 ## What was wrong

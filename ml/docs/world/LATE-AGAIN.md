@@ -31,6 +31,21 @@ Half of the large brands also add 1 to 1.5 of 100 on the first of every month, f
 - **Today's large brand is stricter at first and kinder later.** It holds boxes after 3 to 20 days, and gives the days
   to pay back after 30 to 180 days whether it was the first time or the sixth. Both change.
 
+## What it costs a shop
+
+24 older shops of seeds 7, 11, 23 and 42 that have a large brand, 480 days, each against itself (`7e45c777` with the patch, computed once, 2 January 2027). Their largest large brand is not paid for 45 days on end, once, twice or four times, 70 days apart. The money was there. In brackets 90 of 100.
+
+| | Once | Twice | Four times |
+| --- | ---: | ---: | ---: |
+| Cash on delivery at that brand, of 100 days | 3 | 16 | 40 |
+| Answers "none left", all shops together | 6 | 207 | 329 |
+| Pairs of that brand sold, middle shop | 0.0% | -0.1% (-0.5 to 0) | -1.2% (-2.3 to 0) |
+| All sales, middle shop | 0.0% | 0.0% (-0.1 to 0) | -0.1% (-0.4 to 0) |
+| Goods and money at the end, of a year's sales | 0.0 | 0.0 (-0.2 to 0) | -0.1 (-0.3 to 0) |
+| Shops that closed, 4 without | 4 | 4 | 4 |
+
+**The brand now does what Ishnoor says, and a shop that has money hardly feels it.** It pays at the door and sells the same. Before this rule being late cost nothing either, so the lesson "pay late, it is free" would still be there for a shop with money. What the trial does not show is a shop that is short, for which days to pay are what keeps it open. All of these had the money and kept it back.
+
 ## What is hidden
 
 The rule, and how often the brand has counted. What a shop sees: the boxes, the fee as a bill, the answer "none left",
@@ -39,7 +54,6 @@ and that it has to pay on delivery.
 ## What is not done
 
 - An owner does not know this rule, and does not pay earlier because of it. Who was hurt once probably would.
-- Whether it costs a shop anything that can be seen. `PAYING-LATE.md` says how to measure it, and that is the test.
 - A lower limit instead of cash on delivery, and a part to pay when ordering. Ishnoor names both.
 
 Tests: `tests/world/test_late_again.py`. Seventeen mistakes were planted. One was missed, and a check was added for it.
