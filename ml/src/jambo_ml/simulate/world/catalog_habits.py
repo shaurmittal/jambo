@@ -178,6 +178,7 @@ def catalog_habits(
     *,
     appeal_spread: float = USUAL.appeal_spread,
     many_suppliers: bool = False,
+    markup_middle: float | None = None,
 ) -> CatalogHabits:
     """One store's habits, the same for the whole run.
 
@@ -187,6 +188,9 @@ def catalog_habits(
 
     With many_suppliers a store buys from 1 to 60 of them, and not from 1 to 6. Nothing else of
     the store changes.
+
+    With markup_middle it asks so many times its cost in the middle (price_levels.py), and how far
+    its shoes lie apart is drawn as before.
     """
     if type(many_suppliers) is not bool:
         raise ValueError("many_suppliers must be a boolean")
@@ -238,7 +242,11 @@ def catalog_habits(
     parts = [split.expovariate(1) for _ in names]
     return CatalogHabits(
         cost_cents=(round(cost[0]), round(cost[1])),
-        markup=ends("markup_width", by_ratio("markup_middle"), MARKUP_LIMITS),
+        markup=ends(
+            "markup_width",
+            by_ratio("markup_middle") if markup_middle is None else markup_middle,
+            MARKUP_LIMITS,
+        ),
         endings=endings,
         main_ending_share=evenly("main_ending_share") if len(endings) > 1 else 1.0,
         whole_from_cents=round(by_ratio("whole_from_cents")) if whole_prices else None,

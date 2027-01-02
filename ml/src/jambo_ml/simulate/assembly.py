@@ -192,6 +192,7 @@ from jambo_ml.simulate.world.pay_by_books import PayPlan
 from jambo_ml.simulate.world.people import OWNER, people, team
 from jambo_ml.simulate.world.place import place_rule
 from jambo_ml.simulate.world.place_year import place_year
+from jambo_ml.simulate.world.price_levels import price_level
 from jambo_ml.simulate.world.price_rises import Rise, cost_on, price_on, rises
 from jambo_ml.simulate.world.product import ProductRules
 from jambo_ml.simulate.world.reasoned_sales import reasoned_sales
@@ -622,6 +623,11 @@ class WorldOptions:
     # day is any day, and which no owner ever hears of. It takes that wave away. It needs
     # store_calendar with conditions, and departments, which says how hard the winters are.
     place_year: bool = False
+    # Most shops ask 2.2 to 2.5 times what their goods cost, and those that ask far less or far more
+    # have a reason for it (ml/docs/world/PRICE-LEVELS.md). Off, any level from 1.6 to 3.2 is as
+    # likely as any other, and nothing about the shop says why. It needs catalog_habits and
+    # fixed_costs, for a shop that asks little lives by a cheap place or few staff.
+    price_levels: bool = False
     # Goods for the cold wait for the first snow, which in some years is little or late
     # (ml/docs/world/WINTERS.md). Off, a mild winter takes some 15 of 100 from them. It needs
     # departments, which says which goods are for the cold and where.
@@ -1237,6 +1243,11 @@ class WorldOptions:
             raise ValueError(
                 "trades_calendar is about when new seasonal goods come. It needs goods, with "
                 "core_styles, and the new styles of collections"
+            )
+        if self.price_levels and not (self.catalog_habits and self.fixed_costs):
+            raise ValueError(
+                "price_levels is about what a shop asks for its goods and what it lives by. It "
+                "needs catalog_habits and fixed_costs"
             )
         kinds = self.departments and self.goods and self.core_styles
         if self.place_year and not (self.store_calendar and self.conditions and kinds):
@@ -2550,6 +2561,9 @@ def _range_rule(
             store.store_id,
             appeal_spread=demand.appeal_spread,
             many_suppliers=options.many_suppliers,
+            markup_middle=(
+                price_level(seed, store.store_id).markup if options.price_levels else None
+            ),
         )
         if options.new_openings:
             # First of all, so that whatever asks for the habits later gets these: the opening
@@ -3393,6 +3407,16 @@ def world_store(
                 costs = costs_of_sales(
                     seed, store, costs, opening, keep, habits=habits or USUAL_CATALOG
                 )
+            # A cheap place and few staff come off whatever rent and wages were drawn.
+            if options.price_levels:
+                asks = price_level(seed, store.store_id)
+                resolved["price_levels"] = asdict(asks)
+                costs = replace(
+                    costs,
+                    rent_cents=round(costs.rent_cents * asks.rent / 1000) * 1000,
+                    wages_cents=round(costs.wages_cents * asks.wages),
+                )
+            if options.costs_of_sales:
                 if options.hopes_in_sales and is_new_opening(seed, store.store_id):
                     costs = signed_for_sales(costs)
                 if options.sound_shops and not is_new_opening(seed, store.store_id):
@@ -3626,6 +3650,9 @@ def world_store(
             price_level=options.price_level,
             prices_matter=options.tag_price,
             price_elsewhere=options.price_elsewhere,
+            own_label=(
+                options.price_levels and price_level(seed, store.store_id).kind == "own label"
+            ),
             appeal={
                 (row.style_id, row.color): product_lifecycle(
                     seed,

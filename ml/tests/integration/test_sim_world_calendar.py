@@ -87,6 +87,8 @@ def test_the_manifest_says_what_the_store_drew() -> None:
         says = resolved(index)["store_calendar"]
         assert json.loads(json.dumps(says)) == says
         drawn = asdict(store_calendar(SEED, scenario(index).store))
+        # Without place_year there are no months, and the manifest is what it was before them.
+        assert drawn.pop("months") is None and drawn.pop("usual_months") is None
         assert says == drawn | {"week": list(drawn["week"]), "closed_on": list(drawn["closed_on"])}
 
 
