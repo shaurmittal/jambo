@@ -131,6 +131,7 @@ from jambo_ml.simulate.world.goods import (
     in_the_trades_seasons,
 )
 from jambo_ml.simulate.world.hears import Ears, hears_rule
+from jambo_ml.simulate.world.hopes_in_sales import signed_for_sales
 from jambo_ml.simulate.world.keeps_up import KeepsUp, keeps_up
 from jambo_ml.simulate.world.known_dates import KnownDates, known_dates, share_that_comes_on
 from jambo_ml.simulate.world.lasting_loss import LastingLoss, lasting_loss, share_that_comes
@@ -230,6 +231,7 @@ from jambo_ml.simulate.world.sound_returns import return_rule
 from jambo_ml.simulate.world.sound_shops import sound_costs, sound_loan
 from jambo_ml.simulate.world.stock_costs import BackRoom, stock_rule, without_keeping
 from jambo_ml.simulate.world.stock_counts import stock_counts
+from jambo_ml.simulate.world.stocks_as_meant import place_among_owners, spare_pct
 from jambo_ml.simulate.world.stretched import stretched
 from jambo_ml.simulate.world.supplier_offers import deal_habits, offer_habits
 from jambo_ml.simulate.world.supplier_stock import (
@@ -583,6 +585,16 @@ class WorldOptions:
     # its stock, rent and staff fit. So it begins with money for a shop of twice its size, and the
     # owner takes home what is over. A new opening still goes by what its owner hoped.
     plans_by_sales: bool = False
+    # A new opening hopes for sales too, and not for people who ask: its plan, its first stock, its
+    # rent and its staff are by what such a shop sells (ml/docs/world/HOPES-IN-SALES.md). What its
+    # owner hopes on top stays whole. Without it every new owner plans twice what anybody sells. It
+    # needs new_openings and plans_by_sales, and no number in it is new.
+    hopes_in_sales: bool = False
+    # How much an owner means to hold, how many shoes the shop has for its kind, and how much spare
+    # is kept of a size that sells are one person's (ml/docs/world/STOCKS-AS-MEANT.md). Off, they
+    # are three dice, and after a year the stock hardly goes with what the owner means to hold. No
+    # range and no number changes. It needs fits_its_sales and owner_habits.
+    stocks_as_meant: bool = False
     # Whether the first day's stock of a shop that exists already lies where a year of sales has
     # shown that it sells (world/settled_mix.py), for the same money. Without it the sizes that
     # sell most begin with 6 weeks and those that hardly sell with 37, and the stock grows by a
@@ -1123,6 +1135,37 @@ class WorldOptions:
                 "year_memory is about all-year shoes and what they sold a year ago. It needs "
                 "core_styles"
             )
+        if self.stocks_as_meant and not (
+            self.fits_its_sales
+            and self.owner_habits
+            and self.catalog_habits
+            and self.settled_stock
+            and self.store_range
+            and self.shop_sizes
+            and self.collections
+            and self.steady_start
+        ):
+            raise ValueError(
+                "stocks_as_meant is about what an owner does with the stock they mean to hold. It "
+                "needs owner_habits, and fits_its_sales with all that it needs"
+            )
+        if self.hopes_in_sales and not (
+            self.new_openings
+            and self.costs_of_sales
+            and self.fixed_costs
+            and self.plans_by_sales
+            and self.fits_its_sales
+            and self.catalog_habits
+            and self.settled_stock
+            and self.store_range
+            and self.shop_sizes
+            and self.collections
+            and self.steady_start
+        ):
+            raise ValueError(
+                "hopes_in_sales is about a new opening in a world where the others plan by sales. "
+                "It needs new_openings and plans_by_sales with all that these need"
+            )
         if self.plans_by_sales and not (
             self.fits_its_sales
             and self.catalog_habits
@@ -1487,6 +1530,8 @@ def _range_settings(
         own["own_sizes"] = True
     if options.fits_its_sales:
         own["fits_sales"] = True
+    if options.stocks_as_meant:
+        own["place"] = _place(seed, store, options)
     draw = _range_draw(options)(seed, store, **own)
     drawn_visits = business(seed, index, traffic_floor=False).weekly_visits
     settings: dict[str, object] = {
@@ -2444,6 +2489,12 @@ def _request(name: str, at: datetime, intent: Intent, kind: str | None) -> Reque
     return Request(name, at, intent.first, intent.alternatives, intent.return_after_days, kind)
 
 
+def _place(seed: int, store: Store, options: WorldOptions) -> float:
+    """Where this owner stands among all in how much they mean to hold, as it was drawn."""
+    habits = catalog_habits(seed, store.store_id, many_suppliers=options.many_suppliers)
+    return place_among_owners(habits.cover_weeks)
+
+
 def _range_rule(
     seed: int, store: Store, options: WorldOptions
 ) -> tuple[bool, DemandHabits, CatalogHabits | None, dict[str, object]]:
@@ -2461,6 +2512,8 @@ def _range_rule(
         range_rule["steady_start"] = True
     if options.fits_its_sales:
         range_rule["fits_sales"] = True
+    if options.stocks_as_meant:
+        range_rule["place"] = _place(seed, store, options)
     if options.line_sheets:
         range_rule["sheets"] = line_sheets(seed, store.store_id)
     demand = _demand_habits(seed, store, options)
@@ -2481,6 +2534,10 @@ def _range_rule(
             options.new_openings and is_new_opening(seed, store.store_id)
         ):
             weeks = settled_weeks(habits.cover_weeks, of_sales=options.fits_its_sales)
+            habits = replace(habits, cover_weeks=weeks)
+        if options.hopes_in_sales and is_new_opening(seed, store.store_id):
+            # Nobody opens with empty shelves: as many weeks of what it sells as an older shop.
+            weeks = settled_weeks(habits.cover_weeks, of_sales=True)
             habits = replace(habits, cover_weeks=weeks)
     if habits is not None:
         range_rule["habits"] = habits
@@ -3226,9 +3283,12 @@ def world_store(
             floor = CASH_UNITS_OF_EACH_SIZE * sum(row.cost_cents for row in opening)
             opening_cash = max(opening_cash, floor)
             resolved["opening_cash_floor_cents"] = floor
-        # An older shop has seen what it sells of all that is asked for.
+        # An older shop has seen what it sells of all that is asked for, and with hopes_in_sales a
+        # new one hopes for sales.
         plans = 1.0
-        if options.plans_by_sales and not is_new_opening(seed, store.store_id):
+        if options.hopes_in_sales or (
+            options.plans_by_sales and not is_new_opening(seed, store.store_id)
+        ):
             plans = SOLD_OF_ASKED_NOW
         planned_units = store.weekly_visits * shoppers.conversion * plans
         planned_units *= (habits or USUAL_CATALOG).traffic_guess
@@ -3239,6 +3299,10 @@ def world_store(
             start = start_cents(shelves, opening, first_day, planned_units)
             opening_cash = max(opening_cash, start)
             resolved["start_money_cents"] = start
+        spare = None
+        if options.stocks_as_meant:
+            spare = spare_pct(_place(seed, store, options))
+            resolved["stocks_as_meant"] = {"place": _place(seed, store, options)}
         pack_limit = None
         if options.split_packs:
             pack_limit = opening_pack_limit(opening, first_day, cash_cents=opening_cash)
@@ -3286,7 +3350,9 @@ def world_store(
             costs = fixed_costs(seed, store, opening, keep, habits=habits or USUAL_CATALOG)
             # A new opening goes by what its owner hoped, and never saw a year of it.
             knows = 1.0
-            if options.fits_its_sales and not is_new_opening(seed, store.store_id):
+            if options.hopes_in_sales or (
+                options.fits_its_sales and not is_new_opening(seed, store.store_id)
+            ):
                 knows = REALLY_SELLS
             if options.costs_of_sales:
                 # The same shop with another rent and other wages. All that follows takes these:
@@ -3295,6 +3361,8 @@ def world_store(
                 costs = costs_of_sales(
                     seed, store, costs, opening, keep, habits=habits or USUAL_CATALOG
                 )
+                if options.hopes_in_sales and is_new_opening(seed, store.store_id):
+                    costs = signed_for_sales(costs)
                 if options.sound_shops and not is_new_opening(seed, store.store_id):
                     full = sum(row.opening_units * row.price_cents for row in opening)
                     paid = sum(row.opening_units * row.cost_cents for row in opening)
@@ -3432,6 +3500,7 @@ def world_store(
             one_back=options.one_back,
             owner=owner,
             first_units=first_units,
+            spare_pct=spare,
             fixed_costs=costs,
             other_costs=others,
             breaks=breaks,
@@ -3625,7 +3694,9 @@ def world_store(
             habits=habits or USUAL_CATALOG,
             hoped=False,
         )
-        if options.fits_its_sales and not is_new_opening(seed, store.store_id):
+        if options.hopes_in_sales or (
+            options.fits_its_sales and not is_new_opening(seed, store.store_id)
+        ):
             sells *= REALLY_SELLS
         crew = _staff(
             seed, wants, first_day, days, options, weekly_cents(replace(costs, rent_cents=0)), sells

@@ -523,6 +523,9 @@ class WorldBackOffice:
     # and such a first buy is the usual number of packs.
     level_shelves: LevelShelves | None = None
     first_units: Fraction | None = None
+    # With stocks_as_meant: the safety margin that goes with the weeks this owner means to hold.
+    # None: the one drawn with their other habits.
+    spare_pct: int | None = None
     # Whether this owner may be one who buys one back after a single sale, and no more. The two
     # simple rules know nothing of it.
     one_back: bool = False
@@ -984,6 +987,9 @@ class WorldBackOffice:
             own_habits=self.owner_habits,
             owner=self.owner,
         )
+        if self.spare_pct is not None:
+            habits = replace(self.policy.habits, margin_pct=self.spare_pct)
+            self.policy = replace(self.policy, habits=habits)
         if self.buying_rule != "owner":
             four_weeks = replace(self.policy.habits, look_back_days=SIMPLE_RULE_LOOK_BACK_DAYS)
             self.policy = replace(self.policy, habits=four_weeks)
