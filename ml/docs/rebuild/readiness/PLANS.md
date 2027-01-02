@@ -2,6 +2,8 @@
 
 By the independent checker. Code `5b084950` (all seven new rules, `owner_leaves` and `plans_by_sales` on), seeds 7001, 7013 and 7019, 20 shops each, two years, computed once. "Before" is `c8930fef` with 60 other shops ([JOINED.md](JOINED.md)). As the shops differ, small differences say nothing, and no difference can be given to one rule. Nothing was trained.
 
+**Newer:** the same base with the stock mends is measured in [ALL-FOUR.md](ALL-FOUR.md).
+
 ## What matters
 
 1. **Fewer shops closed, which 60 shops cannot tell from chance. The slide is still there.**
