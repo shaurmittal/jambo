@@ -2,7 +2,7 @@
 
 2 January 2027, by the independent checker. Code `c8930fef`, seeds 4001, 4003 and 4007, 20 shops each, two years, everything in `REBUILT` on. Each figure was computed once. Beside it stand the 60 shops of the audit (`b55f44eb`, seeds 3301, 3407, 3511). They are other shops, so small differences say nothing. Nothing was trained, and no real shop was compared.
 
-**Newer:** the base of 2 January is measured in [PLANS.md](PLANS.md).
+**Newer:** the base of 2 January is measured in [PLANS.md](PLANS.md), and the one after it in [ALL-FOUR.md](ALL-FOUR.md).
 
 **This is a "before".** On 1 January the seven new rules went into `REBUILT` (`c1407458`), and they are not in here.
 
