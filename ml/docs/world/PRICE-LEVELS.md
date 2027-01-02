@@ -26,3 +26,5 @@
 **What would prove it wrong:** price lists with costs of twenty real shops whose middle markups lie as often at 1.8 or 3.0 as at 2.3.
 
 **How it was checked:** 8 tests, and 9 planted mistakes. Two slipped through at first, the tests were made stricter, and now all nine are found. A test also found a real fault: rent was drawn anew after the discount and wiped it out.
+
+**Written before the comparison was run (2 January, 14:20 IST):** 24 fresh shops, seeds 5050, 5151, 5252, one year, with and without it. It is not taken in if the middle shop's earnings before owner's pay move by more than 3 points of sales, or if more than 2 more shops close. The prices of most shops move, so no shop is expected to stay as it was. Shops that ask little are expected to do worse than the others, and that is reported either way. One year says nothing about living ten years.
