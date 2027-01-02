@@ -1,0 +1,319 @@
+diff --git a/ml/docs/data-card-synthetic-v1.md b/ml/docs/data-card-synthetic-v1.md
+index e8d082a..83cb644 100644
+--- a/ml/docs/data-card-synthetic-v1.md
++++ b/ml/docs/data-card-synthetic-v1.md
+@@ -137,6 +137,7 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 32 --days 365 --f
+ | `pay_by_books` | `--pay-by-books` | Off unless asked for, and refused without `owner_pay`, which needs `fixed_costs`. Without it an owner's monthly pay is worked out once, from the plan of the first day, and holds for the whole run. With it the pay is what a month left by the shop's own books in the last 91 days: the margin of what was sold, less rent, wages and the other bills. Days that the shop has not had yet go by the plan, and nobody takes more than they live on. Who takes money as it comes looks at no books. It has no new number. More in `ml/docs/world/PAY-BY-BOOKS.md` |
+ | `slow_shoes` | `--slow-shoes` | Off unless asked for, and refused without `core_styles` and `range_drops`. Without it every size that sells is put back, also of a shoe that sells once a month. With it 80 of 100 owners put nothing back of an all-year shoe while what is there and on its way lasts longer than their own line of 20 to 40 weeks, by its last 91 days. It starts on the 91st day of a run, and seasonal shoes stay as they are. Every number is an assumption around a founder's guide. More in `ml/docs/world/SLOW-SHOES.md` |
+ | `year_memory` | `--year-memory` | Off unless asked for, and refused without `core_styles`. Without it an owner judges a size by the last two to eight weeks and no more, so a lucky month is ordered for and the quiet one after it takes nothing back. With it 70 of 100 owners also go by what an all-year size sold in the year before those weeks, as much as by 4 to 12 weeks that they see, and never for more than the evenings on which it was there. Seasonal shoes stay as they are. The records begin with the run, so it hardly counts in the first months. What was drawn is in the manifest under `resolved`, and **must never be a feature of a model.** Every number is an assumption. More in `ml/docs/world/YEAR-MEMORY.md` |
++| `opening_bills` | `--opening-bills` | Off unless asked for, and refused without `fixed_costs`, `costs_of_sales` and `supplier_bills`. Without it every shop begins with full shelves and no open bill at any supplier. With it a shop that exists already owes each supplier on the first day what it usually buys in the days that supplier gives it to pay, in bills that are 7 to 35 days apart. They stand in the books on the first evening, under `receipt/opening/`, and **no delivery in the records belongs to them.** A new opening owes nothing. Only the days between two bills are an assumption. More in `ml/docs/world/OPENING-BILLS.md` |
+ | `place_year` | `--place-year` | Off unless asked for, and refused without `store_calendar`, `conditions` and `departments`. Without it two shops in three have a wave over the year whose best day is any day, and their owners never hear of it. With it that wave is gone, and the twelve months of a shop follow where it stands, by numbers that Ishnoor gave as middles of ranges, and what it sells. An owner knows what is usual in their town, and of their own shop as much as they see of its seasons. What was drawn is in the manifest under `resolved`, and **must never be a feature of a model.** More in `ml/docs/world/PLACE-YEAR.md` |
+ | `winters` | `--winters` | Off unless asked for, and refused without `departments`. Without it a mild winter takes some 15 of 100 from goods for the cold. With it they wait for the first snow, which one winter in five does not bring before January. What was drawn is in the manifest under `resolved`, and **must never be a feature of a model.** More in `ml/docs/world/WINTERS.md` |
+ | `price_levels` | `--price-levels` | Off unless asked for, and refused without `catalog_habits` and `fixed_costs`. Without it a shop asks any level from 1.6 to 3.2 times its cost. With it most ask about 2.2 to 2.5, one in ten asks 1.6 to 1.9 and lives by a cheap place or few staff, and 7 of 100 sell their own label at 2.8 to 3.6. What was drawn is in the manifest under `resolved`, and **must never be a feature of a model.** More in `ml/docs/world/PRICE-LEVELS.md` |
+diff --git a/ml/src/jambo_ml/simulate/assembly.py b/ml/src/jambo_ml/simulate/assembly.py
+index bc95783..61fa771 100644
+--- a/ml/src/jambo_ml/simulate/assembly.py
++++ b/ml/src/jambo_ml/simulate/assembly.py
+@@ -621,6 +621,11 @@ class WorldOptions:
+     # not. Off, every owner goes by the last two to eight weeks alone. It needs core_styles, which
+     # says what sells all year.
+     year_memory: bool = False
++    # A shop that exists already owes its suppliers on the first day what it usually buys in the
++    # days they give it to pay (ml/docs/world/OPENING-BILLS.md). Off, every shop begins with full
++    # shelves and no open bill. It needs costs_of_sales, which says what such a shop sells, and
++    # supplier_bills.
++    opening_bills: bool = False
+     # A shop's twelve months follow its place and its trade, and its owner has an opinion on them
+     # (ml/docs/world/PLACE-YEAR.md). Off, two shops in three have a wave over the year whose best
+     # day is any day, and which no owner ever hears of. It takes that wave away. It needs
+@@ -1172,6 +1177,13 @@ class WorldOptions:
+                 "slow_shoes is about all-year shoes that run out of sizes and leave. It needs "
+                 "core_styles and range_drops"
+             )
++        if self.opening_bills and not (
++            self.fixed_costs and self.costs_of_sales and self.supplier_bills
++        ):
++            raise ValueError(
++                "opening_bills is about what an older shop owes for what it usually sells. It "
++                "needs supplier_bills and costs_of_sales, and that needs fixed_costs"
++            )
+         if self.year_memory and not self.core_styles:
+             raise ValueError(
+                 "year_memory is about all-year shoes and what they sold a year ago. It needs "
+@@ -2832,6 +2844,19 @@ def _expected_buying(opening: Sequence[Variant], weekly: float) -> dict[str, int
+     return {name: int(weekly * cents / len(opening)) for name, cents in sorted(cost.items())}
+ 
+ 
++def _by_supplier(rows: Sequence[Variant], sells_cents: float) -> dict[str, float]:
++    """What a shop that sells for so much a week pays each supplier for it, in cents a week.
++
++    Every supplier has the part of it that they have of the stock at cost.
++    """
++    tags = sum(row.opening_units * row.price_cents for row in rows)
++    paid: dict[str, float] = {}
++    for row in rows:
++        cents = row.opening_units * row.cost_cents * sells_cents / tags if tags else 0.0
++        paid[row.supplier_id] = paid.get(row.supplier_id, 0.0) + cents
++    return paid
++
++
+ def _goods_a_week(opening: Sequence[Variant], first_day: date, units: float) -> float:
+     """What the goods cost that the owner expects to sell in a week: so many units, each at what
+     the sizes on sale on the first day cost on average."""
+@@ -3552,7 +3577,7 @@ def world_store(
+             remembers = year_memory(seed, store.store_id)
+             resolved["year_memory"] = asdict(remembers)
+         planned_week_cents = goods = 0.0
+-        pay_plan = None
++        pay_plan = bought_before = None
+         if options.owner_pay or options.season_orders:
+             # The goods of a usual week, by the owner's own plan.
+             goods = _goods_a_week(opening, first_day, planned_units)
+@@ -3601,6 +3626,10 @@ def world_store(
+                         on_top_cents=on_top,
+                     )
+                 resolved["costs_of_sales"] = {"new_opening": is_new_opening(seed, store.store_id)}
++                if options.opening_bills and not is_new_opening(seed, store.store_id):
++                    sells = usual_week_cents(store, opening, keep, hoped=False) * knows
++                    bought_before = _by_supplier(opening, sells)
++                    resolved["opening_bills"] = {"a_week_cents": bought_before}
+             if stock is not None:
+                 # Rent and wages were drawn to be all that it costs to be there. What a usual stock
+                 # costs to keep is part of that, so it comes off, or every shop would pay it twice.
+@@ -3765,6 +3794,7 @@ def world_store(
+             pay_plan=pay_plan,
+             slow_shoes=slow,
+             year_memory=remembers,
++            bought_before=bought_before,
+             credit_line=options.credit_line,
+             fair_beliefs=options.fair_beliefs,
+             nearest_box=options.nearest_box,
+diff --git a/ml/src/jambo_ml/simulate/assembly_back_office.py b/ml/src/jambo_ml/simulate/assembly_back_office.py
+index b8e4c38..6dac184 100644
+--- a/ml/src/jambo_ml/simulate/assembly_back_office.py
++++ b/ml/src/jambo_ml/simulate/assembly_back_office.py
+@@ -153,6 +153,7 @@ from jambo_ml.simulate.world.mishaps import Mishaps, repair_bills
+ from jambo_ml.simulate.world.nearest_box import one_more_share
+ from jambo_ml.simulate.world.network import SPELL_DAYS, deliveries
+ from jambo_ml.simulate.world.new_openings import NewOpening, takes_a_pay, takes_home
++from jambo_ml.simulate.world.opening_bills import opening_bills
+ from jambo_ml.simulate.world.order_days import OrderDays, order_days
+ from jambo_ml.simulate.world.other_costs import LAST_LOAN_DAY, OtherCosts, other_bills, rent_now
+ from jambo_ml.simulate.world.owner_evenings import owner_evenings, uses_quiet
+@@ -589,6 +590,9 @@ class WorldBackOffice:
+     # How much this owner goes by what a size sold in the year before the last weeks. None: no owner
+     # remembers a year.
+     year_memory: YearMemory | None = None
++    # What an older shop buys of each supplier in a usual week, in cents. On the first evening it
++    # owes for what came before the first day. None: a shop begins with no open bill.
++    bought_before: Mapping[str, float] | None = None
+     # Whether this shop may have a card or a credit line for bills that the bank does not cover. It
+     # needs owner_pay, for the limit goes by planned_week_cents.
+     credit_line: bool = False
+@@ -1887,6 +1891,7 @@ class WorldBackOffice:
+         record_was_wrong = self._hear_from_suppliers(today)
+         self._see_what_went_back(today, visible)
+         clearings = self._sell_the_leftovers(today, visible)
++        self._owe_for_old_goods(today)
+         self._owe_rent_and_wages(today, visible)
+         self._court_takes(today)
+         self._pay_bills(today)
+@@ -1980,6 +1985,28 @@ class WorldBackOffice:
+             lines.append(BookPosting("clearing", name, cents))
+         return tuple(lines)
+ 
++    def _owe_for_old_goods(self, today: date) -> None:
++        """Post the open bills of the time before the first day, on the first evening.
++
++        The books begin that day, so all of them are entered then, each with the day it falls due.
++        """
++        buys, self.bought_before = self.bought_before, None
++        if buys is None:
++            return
++        net_days = {name: self._net_days(name) for name in buys}
++        for bill in opening_bills(
++            self.seed, self.store_id, self.first_day, buys=buys, net_days=net_days
++        ):
++            key = f"receipt/opening/{bill.came}"
++            name = f"{bill.supplier_id}/{key}"
++            due = max(today, bill.due)
++            owed = Posting(
++                name, self.store_id, self.currency, today, "invoice", name, bill.cents, due
++            )
++            self.book.post(owed)
++            self._posted.append(owed)
++            self._unpaid.append(owed)
++
+     def _owe_rent_and_wages(self, today: date, visible: Visible) -> None:
+         """Post the rent and the wages that fall due today, ahead of what suppliers are owed.
+ 
+diff --git a/ml/src/jambo_ml/simulate/realism/gate.py b/ml/src/jambo_ml/simulate/realism/gate.py
+index 188ded5..c4bc9b4 100644
+--- a/ml/src/jambo_ml/simulate/realism/gate.py
++++ b/ml/src/jambo_ml/simulate/realism/gate.py
+@@ -114,6 +114,7 @@ ANNOUNCED_OPTIONS: Final[frozenset[str]] = frozenset(
+         "price_elsewhere worn_range sale_draws fits_its_sales sale_ladder steady_hours tired_owner "
+         "quiet_hours wall_room pays_first booking_discount brand_swaps supplier_ends_it "
+         "shared_shoppers writes_off bad_spells keeps_up "
++        "opening_bills "
+         "owner_leaves two_sellers plans_by_sales settled_mix pay_by_books slow_shoes year_memory "
+         "stocks_as_meant hopes_in_sales place_year winters price_levels moves_on old_street "
+         "fills_gaps older_range season_ends opening_hours known_dates closeouts overheads mishaps "
+diff --git a/ml/tests/integration/test_sim_generate.py b/ml/tests/integration/test_sim_generate.py
+index faece16..fdf9d4b 100644
+--- a/ml/tests/integration/test_sim_generate.py
++++ b/ml/tests/integration/test_sim_generate.py
+@@ -373,6 +373,7 @@ NEEDS = {
+     ),
+     "slow_shoes": ("core_styles", "range_drops"),
+     "year_memory": ("core_styles",),
++    "opening_bills": ("fixed_costs", "costs_of_sales", "supplier_bills"),
+     "place_year": ("store_calendar", "departments", "core_styles", "goods"),
+     "season_ends": ("core_styles", "level_shelves", "range_drops", "catalog_habits"),
+     "older_range": (
+diff --git a/ml/tests/integration/test_sim_world_opening_bills.py b/ml/tests/integration/test_sim_world_opening_bills.py
+new file mode 100644
+index 0000000..b2c83ca
+--- /dev/null
++++ b/ml/tests/integration/test_sim_world_opening_bills.py
+@@ -0,0 +1,96 @@
++"""An older shop begins with the open bills of the weeks before (OPENING-BILLS.md)."""
++
++from dataclasses import replace
++from datetime import date, timedelta
++
++import pytest
++
++from jambo_ml.simulate.assembly import WorldOptions, world_store
++from jambo_ml.simulate.audit.dice import REBUILT
++from jambo_ml.simulate.core.run import run_stores
++from jambo_ml.simulate.world.costs_of_sales import is_new_opening
++
++SEED, FIRST, DAYS = 42, date(2026, 1, 5), 75
++ON, OFF = replace(REBUILT, opening_bills=True), replace(REBUILT, opening_bills=False)
++SHOP = 3  # a small one that exists already
++
++
++def run(options: WorldOptions, **more: object) -> tuple:
++    scenario = world_store(SEED, SHOP, FIRST, DAYS, options)
++    for name, value in more.items():
++        setattr(scenario.back_office, name, value)
++    buys = scenario.back_office.bought_before
++    ((observed, _),) = run_stores(run_id="x", scenarios=[scenario])
++    return scenario, buys, observed
++
++
++@pytest.fixture(scope="module")
++def owes() -> tuple:
++    return run(ON)
++
++
++def old(observed: object) -> list:
++    return [line for line in observed.postings if "/receipt/opening/" in line.reference]
++
++
++def test_it_is_off_and_needs_what_a_shop_sells() -> None:
++    assert not WorldOptions().opening_bills
++    with pytest.raises(ValueError, match="opening_bills is about"):
++        WorldOptions(opening_bills=True)
++
++
++def test_it_owes_each_supplier_what_it_buys_in_their_days(owes: tuple) -> None:
++    scenario, buys, observed = owes
++    office = scenario.back_office
++    assert scenario.source["resolved"]["opening_bills"] == {"a_week_cents": buys}
++    bills = [line for line in old(observed) if line.kind == "invoice"]
++    assert len(bills) > 20
++    assert {line.day for line in bills} == {FIRST}
++    for line in bills:
++        supplier, _, came = line.reference.partition("/receipt/opening/")
++        assert line.due_day == date.fromisoformat(came) + timedelta(days=office._net_days(supplier))
++        assert line.due_day >= FIRST > date.fromisoformat(came)
++    expected = sum(cents * office._net_days(name) / 7 for name, cents in buys.items())
++    assert sum(line.cents for line in bills) == pytest.approx(expected, rel=0.35)
++
++
++def test_what_it_buys_is_what_such_a_shop_sells(owes: tuple) -> None:
++    scenario, buys, _ = owes
++    rows = [row for row in scenario.back_office.rows if row.launch <= FIRST]
++    stock = sum(row.opening_units * row.cost_cents for row in rows)
++    one = max(buys, key=buys.get)
++    theirs = sum(row.opening_units * row.cost_cents for row in rows if row.supplier_id == one)
++    assert buys[one] / sum(buys.values()) == pytest.approx(theirs / stock)
++    # 17 weeks is what the middle shop holds, and the rebuilt world lets them go from 9 to 34.
++    assert 7 < stock / sum(buys.values()) < 40
++
++
++def test_the_bills_are_paid_like_all_others(owes: tuple) -> None:
++    lines = old(owes[2])
++    owed = {line.reference: line for line in lines if line.kind == "invoice"}
++    paid = {line.reference: line for line in lines if line.kind == "payment"}
++    due = {name for name, line in owed.items() if line.due_day < FIRST + timedelta(days=60)}
++    assert due and due <= set(paid)
++    assert all(line.cents == owed[name].cents for name, line in paid.items())
++
++
++def test_the_bank_is_as_full_as_it_would_be_and_then_it_pays(owes: tuple) -> None:
++    _, _, without = run(OFF)
++    _, buys, now = owes
++    assert not old(without)
++    assert without.cash[0].cash_cents >= now.cash[0].cash_cents
++    bills = sum(line.cents for line in old(now) if line.kind == "invoice")
++    paid = sum(line.cents for line in old(now) if line.kind == "payment" and line.day == FIRST)
++    assert now.cash[0].payable_cents - without.cash[0].payable_cents == bills - paid
++
++
++def test_a_new_opening_owes_nothing() -> None:
++    offices = [world_store(SEED, index, FIRST, 7, ON) for index in range(16)]
++    new = [is_new_opening(SEED, one.store.store_id) for one in offices]
++    assert any(new) and not all(new)
++    assert [one.back_office.bought_before is None for one in offices] == new
++    assert all(
++        "opening_bills" not in one.source["resolved"]
++        for one, n in zip(offices, new, strict=True)
++        if n
++    )
+diff --git a/ml/tests/integration/test_sim_world_owner_habits.py b/ml/tests/integration/test_sim_world_owner_habits.py
+index 39f6cf8..b1e4b6d 100644
+--- a/ml/tests/integration/test_sim_world_owner_habits.py
++++ b/ml/tests/integration/test_sim_world_owner_habits.py
+@@ -166,6 +166,7 @@ def test_switched_off_the_manifest_says_what_it_said(options: WorldOptions) -> N
+         assert listed.pop("owner_pay") is False
+         # The settings of the realism rebuild, all off.
+         for name in (
++            "opening_bills "
+             "owner_leaves plans_by_sales settled_mix pay_by_books slow_shoes year_memory "
+             "place_year winters price_levels moves_on old_street fills_gaps older_range "
+             "season_ends "
+diff --git a/ml/tests/integration/test_sim_world_store_range.py b/ml/tests/integration/test_sim_world_store_range.py
+index 35eb00e..9ca63d8 100644
+--- a/ml/tests/integration/test_sim_world_store_range.py
++++ b/ml/tests/integration/test_sim_world_store_range.py
+@@ -159,6 +159,7 @@ def test_switched_off_the_manifest_says_what_it_said() -> None:
+         assert options.pop("markdown_response_share") is None  # it came after too
+         # The settings of the realism rebuild, all off.
+         for name in (
++            "opening_bills "
+             "owner_leaves plans_by_sales settled_mix pay_by_books slow_shoes year_memory "
+             "place_year winters price_levels moves_on old_street fills_gaps older_range "
+             "season_ends "
+diff --git a/ml/tests/integration/test_sim_world_week.py b/ml/tests/integration/test_sim_world_week.py
+index dd833db..2d49b45 100644
+--- a/ml/tests/integration/test_sim_world_week.py
++++ b/ml/tests/integration/test_sim_world_week.py
+@@ -236,6 +236,7 @@ def test_the_manifest_says_how_the_store_was_generated() -> None:
+             "pay_by_books": False,
+             "slow_shoes": False,
+             "year_memory": False,
++            "opening_bills": False,
+             "place_year": False,
+             "winters": False,
+             "price_levels": False,
+@@ -743,6 +744,7 @@ def test_the_options_say_what_the_world_leaves_on_by_default() -> None:
+         "pay_by_books": False,
+         "slow_shoes": False,
+         "year_memory": False,
++        "opening_bills": False,
+         "place_year": False,
+         "winters": False,
+         "price_levels": False,

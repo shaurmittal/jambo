@@ -1,0 +1,361 @@
+diff --git a/ml/docs/data-card-synthetic-v1.md b/ml/docs/data-card-synthetic-v1.md
+index 29361df..d139bab 100644
+--- a/ml/docs/data-card-synthetic-v1.md
++++ b/ml/docs/data-card-synthetic-v1.md
+@@ -146,6 +146,7 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 32 --days 365 --f
+ | `fills_gaps` | `--fills-gaps` | Off unless asked for, and refused without `brand_swaps`, `range_drops` and `collections`. A shoe that went back to its brand leaves a place, and the next new shoe takes that before another old one has to go. Only for owners who let shoes go for new ones. More in `ml/docs/world/FILLS-GAPS.md` |
+ | `older_range` | `--older-range` | Off unless asked for, and refused without `carry_over`, `keeps_up` and `worn_range`. In a shop that is no new opening, some of the seasonal shoes of the first day came one to three years before. Which ones is in the manifest under `resolved`, hidden. More in `ml/docs/world/OLDER-RANGE.md` |
+ | `season_ends` | `--season-ends` | Off unless asked for, and refused without `core_styles`, `level_shelves` and `buying`. Two to ten weeks after a season most owners drop the seasonal shoes that did not sell well, and 3 in 10 pack all away. The owner's way is in the manifest under `resolved`. More in `ml/docs/world/SEASON-ENDS.md` |
++| `near_enough` | `--near-enough` | Off unless asked for, and refused without `smallest_order`. Without it an owner fills every order up to a brand's smallest sum as far as their own limit allows. With it four owners in five do so only when 55 to 90 of 100 of the sum are there. A smaller order waits, and after 14 to 45 days they ask the rep, who says yes 60 times of 100 to a shop that pays on time and 15 times to one with a late bill. More in `ml/docs/world/NEAR-ENOUGH.md` |
+ | `late_again` | `--late-again` | Off unless asked for, and refused without `pays_first` and `supplier_kinds`. A large brand lets a bill be 20 to 40 days late before it keeps boxes back and wants cash on delivery. The first time all is as before once the bill is paid. A second time within one to two years costs the days to pay for 90 to 210 days without a late bill. In that time most orders for its scarce styles go to other shops, and a season's order that lies ready is cancelled after 20 to 60 days. Half of these brands also charge 1 to 1.5 of 100 on the first of the month for bills that are a month late, as a bill under `receipt/late-fee/` that no delivery belongs to. What a founder said and what we assumed is in `ml/docs/world/LATE-AGAIN.md` |
+ | `sale_ladder` | `--sale-ladder` | Off unless asked for, and refused without `reasoned_sales`. First cut about 25 percent, then 45, then 65, a month or more apart. Half of the owners hold on 3 to 6 weeks too long, and 7 in 10 clear the last 1 to 3 odd pairs of a seasonal shoe in mid-season. The steps are a founder's answer, the shares our assumption. More in `ml/docs/world/SALE-LADDER.md` |
+ | `steady_hours` | `--steady-hours` | Off unless asked for, and refused without `staff_roster` and `paid_cover`. Somebody who loses more than 10 to 50 of 100 hours (likeliest 27) for some weeks may leave, and showing somebody new round is paid. More in `ml/docs/world/WORN-OUT.md` |
+diff --git a/ml/src/jambo_ml/simulate/assembly.py b/ml/src/jambo_ml/simulate/assembly.py
+index f8b8e27..387491c 100644
+--- a/ml/src/jambo_ml/simulate/assembly.py
++++ b/ml/src/jambo_ml/simulate/assembly.py
+@@ -719,6 +719,10 @@ class WorldOptions:
+     # ordered on one evening is one order. An order that becomes a carton is not looked at again.
+     # Off, a brand sends one pair of one size.
+     smallest_order: bool = False
++    # An owner fills up only an order that is nearly large enough. A smaller one waits for more, and
++    # after some weeks they ask the rep to let it go (near_enough.py, ml/docs/world/NEAR-ENOUGH.md).
++    # It needs smallest_order.
++    near_enough: bool = False
+     # Brands raise their prices with a new season's list, once or twice a year
+     # (ml/docs/world/PRICE-RISES.md). Some styles are then 3 to 7% dearer, to the shop and on its
+     # tag, and nothing gets cheaper again. The store learns of it on the morning the list is good.
+@@ -1546,6 +1550,11 @@ class WorldOptions:
+                 "supplier_ends_it is about suppliers who have waited for their money for months, "
+                 "and about shops that close over it. It needs supplier_credit and fixed_costs"
+             )
++        if self.near_enough and not self.smallest_order:
++            raise ValueError(
++                "near_enough is about orders that are too small for a brand, and without "
++                "smallest_order none is. It needs smallest_order"
++            )
+         if self.late_again and not (
+             self.supplier_credit
+             and self.supplier_habits
+@@ -3820,6 +3829,7 @@ def world_store(
+             }
+             if options.smallest_order
+             else None,
++            near_enough=options.near_enough,
+             one_shipment=options.one_shipment,
+             supplier_kinds=options.supplier_kinds,
+             brand_turns=options.brand_turns,
+diff --git a/ml/src/jambo_ml/simulate/assembly_back_office.py b/ml/src/jambo_ml/simulate/assembly_back_office.py
+index 8a5fa1b..dfdd7ef 100644
+--- a/ml/src/jambo_ml/simulate/assembly_back_office.py
++++ b/ml/src/jambo_ml/simulate/assembly_back_office.py
+@@ -161,6 +161,13 @@ from jambo_ml.simulate.world.markdown_coin import Toss, still_waits, tossed
+ from jambo_ml.simulate.world.markdown_steps import MarkdownSteps, Tagged, markdown_steps
+ from jambo_ml.simulate.world.merchant import Snapshot, Terms
+ from jambo_ml.simulate.world.mishaps import Mishaps, repair_bills
++from jambo_ml.simulate.world.near_enough import (
++    NearEnough,
++    is_near,
++    near_enough,
++    rep_says_yes,
++    what_they_do,
++)
+ from jambo_ml.simulate.world.nearest_box import one_more_share
+ from jambo_ml.simulate.world.network import SPELL_DAYS, deliveries
+ from jambo_ml.simulate.world.new_openings import NewOpening, takes_a_pay, takes_home
+@@ -636,6 +643,8 @@ class WorldBackOffice:
+     # What each brand sends at least, by id (SMALLEST-ORDER.md). It is on the brand's price list, so
+     # the owner knows it. None: every brand sends any order.
+     smallest_orders: Mapping[str, SmallestOrder] | None = None
++    # Whether an owner lets an order wait that is far too small. It needs smallest_orders.
++    near_enough: bool = False
+     # Whether this owner counts in a way of their own (STOCK-COUNTS.md). Off: every size that the
+     # buying routine would like to have counted is counted.
+     stock_counts: bool = False
+@@ -975,6 +984,10 @@ class WorldBackOffice:
+     # With smallest_orders: how much more than they need this owner takes to get an order through.
+     # Hidden. None: no brand asks for that.
+     _takes_more: TakesMore | None = field(init=False, default=None)
++    # With near_enough: what this owner does with an order that is too small (None: they fill every
++    # one up), and since when one of a brand has waited, or the evening on which its rep said no.
++    _near: NearEnough | None = field(init=False, default=None)
++    _small_since: dict[str, date] = field(init=False, default_factory=dict)
+     # With pay_by_books: the owner with the pay that the books allowed on the last evening.
+     _pays: OwnerPay | None = field(init=False, default=None)
+     # The evening each variant was last put down for a count.
+@@ -1131,6 +1144,10 @@ class WorldBackOffice:
+             self._count_work = counts_are_work(self.seed, self.store_id)
+         if self.smallest_orders is not None:
+             self._takes_more = takes_more(self.seed, self.store_id)
++        if self.near_enough:
++            if self.smallest_orders is None:
++                raise ValueError("Who waits with a small order needs brands with a smallest one")
++            self._near = near_enough(self.seed, self.store_id)
+         if self.owner_pay is not None and self.fixed_costs is None:
+             raise ValueError("What an owner may take home needs the bills that come first")
+         if self.credit_line:
+@@ -1514,6 +1531,8 @@ class WorldBackOffice:
+                 "brands": {name: asdict(rule) for name, rule in self.smallest_orders.items()},
+                 "takes_more": asdict(self._takes_more),
+             }
++        if self.near_enough:
++            settings["near_enough"] = None if self._near is None else asdict(self._near)
+         if self.expected_buying is not None:
+             settings["supplier_credit"] = {
+                 "weeks_ahead": self._weeks_ahead,
+@@ -4125,8 +4144,12 @@ class WorldBackOffice:
+             ],
+             more=self._takes_more,
+         )
+-        orders, waits = ask(
+-            decided.orders, rules=self.smallest_orders, free_cents=decided.remaining_cents
++        rules, goes = self._near_enough_tonight(today, decided.orders, brand_of)
++        orders, waits = ask(goes, rules=rules, free_cents=decided.remaining_cents)
++        gone = {order.variant_id for order in goes}
++        waits = (
++            *waits,
++            *(one.variant_id for one in decided.orders if one.variant_id not in gone),
+         )
+         # The rule does not say what was too small. So each brand that did not get all is asked
+         # once more, as if it wanted no sum, with the money that was free when its turn came. What
+@@ -4140,6 +4163,10 @@ class WorldBackOffice:
+                 too_few |= set(ask(wanted, rules={brand: no_sum}, free_cents=free_cents)[1])
+             sent = [order for order in orders if brand_of[order.variant_id] == brand]
+             free_cents -= _cents(sent) - (_cents(wanted) - _cents(left))
++            if sent:
++                self._small_since.pop(brand, None)
++            elif brand not in self._small_since:
++                self._small_since[brand] = today
+         return (
+             replace(
+                 decided,
+@@ -4153,6 +4180,33 @@ class WorldBackOffice:
+             ),
+         )
+ 
++    def _near_enough_tonight(
++        self, today: date, orders: Sequence[Order], brand_of: Mapping[str, str]
++    ) -> tuple[Mapping[str, SmallestOrder], tuple[Order, ...]]:
++        """What each brand wants at least tonight, and the orders that the owner would fill up.
++
++        The others are far too small, and wait. When the rep lets one go, the brand wants no sum
++        tonight, and still its pairs of a new style.
++        """
++        if self._near is None:
++            return self.smallest_orders, tuple(orders)
++        rules, stays = dict(self.smallest_orders), set()
++        for brand in dict.fromkeys(brand_of[order.variant_id] for order in orders):
++            wanted = _cents([one for one in orders if brand_of[one.variant_id] == brand])
++            least, since = rules[brand].cents, self._small_since.get(brand)
++            does = what_they_do(
++                self._near, today, wanted_cents=wanted, least_cents=least, since=since
++            )
++            if does == "ask":
++                late = bool(self._late_with(brand, today))
++                if rep_says_yes(self.seed, brand, self.store_id, today, pays_late=late):
++                    rules[brand] = replace(rules[brand], cents=0)
++                    continue
++                self._small_since[brand] = today
++            if does == "wait" or (does == "ask" and not is_near(self._near, wanted, least)):
++                stays.add(brand)
++        return rules, tuple(one for one in orders if brand_of[one.variant_id] not in stays)
++
+     def _new_to_the_brands(self, lines: Sequence[Line]) -> frozenset[str]:
+         """The variants of the styles of which no size was ordered yet."""
+         first_buys = {
+diff --git a/ml/src/jambo_ml/simulate/realism/gate.py b/ml/src/jambo_ml/simulate/realism/gate.py
+index 8113788..659f632 100644
+--- a/ml/src/jambo_ml/simulate/realism/gate.py
++++ b/ml/src/jambo_ml/simulate/realism/gate.py
+@@ -115,7 +115,7 @@ ANNOUNCED_OPTIONS: Final[frozenset[str]] = frozenset(
+         "quiet_hours wall_room pays_first booking_discount brand_swaps supplier_ends_it "
+         "shared_shoppers writes_off bad_spells keeps_up "
+         "opening_bills "
+-        "late_again "
++        "late_again near_enough "
+         "owner_leaves two_sellers plans_by_sales settled_mix pay_by_books slow_shoes year_memory "
+         "stocks_as_meant hopes_in_sales place_year winters price_levels moves_on old_street "
+         "fills_gaps older_range season_ends opening_hours known_dates closeouts overheads mishaps "
+diff --git a/ml/tests/integration/test_sim_generate.py b/ml/tests/integration/test_sim_generate.py
+index f4c8a13..95a2f3d 100644
+--- a/ml/tests/integration/test_sim_generate.py
++++ b/ml/tests/integration/test_sim_generate.py
+@@ -388,6 +388,7 @@ NEEDS = {
+     "fills_gaps": ("brand_swaps", "range_drops", "collections"),
+     "old_street": ("lasting_loss",),
+     "moves_on": ("on_the_wall",),
++    "near_enough": ("smallest_order",),
+     "late_again": (
+         "supplier_credit",
+         "supplier_habits",
+diff --git a/ml/tests/integration/test_sim_world_near_enough.py b/ml/tests/integration/test_sim_world_near_enough.py
+new file mode 100644
+index 0000000..e9be4aa
+--- /dev/null
++++ b/ml/tests/integration/test_sim_world_near_enough.py
+@@ -0,0 +1,119 @@
++"""Owners who let an order wait that is far too small, in a run (world/near_enough.py)."""
++
++from dataclasses import replace
++from datetime import date, timedelta
++
++import pytest
++from test_sim_world_smallest_order import MONDAY, OFF, ON, SEED
++
++from jambo_ml.simulate import assembly_back_office
++from jambo_ml.simulate.assembly import WorldOptions, world_store
++from jambo_ml.simulate.assembly_back_office import WorldBackOffice
++from jambo_ml.simulate.core.run import run_batch
++from jambo_ml.simulate.reconcile import reconcile
++from jambo_ml.simulate.world.near_enough import NearEnough
++from jambo_ml.simulate.world.smallest_order import SmallestOrder
++
++WAITS = replace(ON, near_enough=True)
++OWNER = NearEnough(from_share=0.8, asks_after=10)
++DAYS, LEAST = 200, 150_000
++
++
++def lived(options: WorldOptions, owner: NearEnough | None, yes: bool, seen: list) -> tuple:
++    """seen: gets what was wanted, what went, and what each brand wanted, for every evening."""
++    with pytest.MonkeyPatch.context() as patch:
++        patch.setattr(assembly_back_office, "near_enough", lambda *_: owner)
++        asked = []
++        patch.setattr(
++            assembly_back_office, "rep_says_yes", lambda *args, **_: asked.append(args) or yes
++        )
++        decide = WorldBackOffice._as_large_as_the_brands_want
++
++        def noted(
++            self: WorldBackOffice, today: date, lines: object, decided: object, *more: object
++        ) -> object:
++            asked.clear()
++            answer = decide(self, today, lines, decided, *more)
++            brand = {row.variant_id: row.supplier_id for row in self.rows}
++            sums = [
++                {
++                    name: sum(
++                        one.units * one.terms.unit_cents
++                        for one in some
++                        if brand[one.variant_id] == name
++                    )
++                    for name in {brand[one.variant_id] for one in some}
++                }
++                for some in (decided.orders, answer[0].orders)
++            ]
++            seen.append((today, *sums, {args[1] for args in asked}, dict(answer[1])))
++            return answer
++
++        patch.setattr(WorldBackOffice, "_as_large_as_the_brands_want", noted)
++        scenario = world_store(SEED, 3, MONDAY, DAYS, options)
++        desk = scenario.back_office
++        if desk.smallest_orders is not None:
++            rules = {name: SmallestOrder(LEAST, 0) for name in desk.smallest_orders}
++            scenario = replace(scenario, back_office=replace(desk, smallest_orders=rules))
++        result = run_batch(run_id="run-1", seed=SEED, scenarios=[scenario], code_revision="test")
++    return result
++
++
++def test_it_is_off_and_needs_a_smallest_order() -> None:
++    assert not WorldOptions().near_enough
++    with pytest.raises(ValueError, match="near_enough is about"):
++        replace(OFF, near_enough=True)
++    drawn = [world_store(SEED, n, MONDAY, 1, WAITS).source["resolved"] for n in range(6)]
++    assert any(one["near_enough"] is None for one in drawn) or all(
++        set(one["near_enough"]) == {"from_share", "asks_after"} for one in drawn
++    )
++    assert "near_enough" not in world_store(SEED, 3, MONDAY, 1, ON).source["resolved"]
++
++
++@pytest.mark.parametrize("yes", [True, False])
++def test_what_is_far_too_small_waits_and_then_the_rep_is_asked(yes: bool) -> None:
++    seen: list = []
++    result = lived(WAITS, OWNER, yes, seen)
++    assert reconcile(result.observed, result.hidden) == ()
++    small = asked = 0
++    since: dict[str, date] = {}
++    for today, wanted, sent, rep, _ in seen:
++        for name, cents in wanted.items():
++            waited = name in since and (today - since[name]).days >= OWNER.asks_after
++            assert (name in rep) is (waited and cents < LEAST)
++            if name in rep and yes:
++                # It goes as it is.
++                assert sent[name] == cents
++                asked += 1
++            elif cents < OWNER.from_share * LEAST:
++                assert name not in sent
++                small += 1
++            elif name in sent:
++                assert sent[name] >= LEAST
++            if name in sent:
++                since.pop(name, None)
++            elif name in rep:
++                since[name] = today
++                asked += 1
++            else:
++                since.setdefault(name, today)
++    assert small > 20
++    assert asked > 3
++
++
++def test_who_fills_up_whatever_it_is_does_as_before() -> None:
++    before, after = ([], [])
++    lived(ON, None, True, before)
++    lived(WAITS, None, True, after)
++    assert before == after
++    assert not any(rep for *_, rep, _ in after)
++
++
++def test_what_waits_is_said_to_be_too_small_and_comes_again_later() -> None:
++    seen: list = []
++    lived(WAITS, OWNER, False, seen)
++    waits = [(today, name) for today, _, _, _, left in seen for name in left]
++    assert waits
++    assert {reason for *_, left in seen for reason in left.values()} == {"sum"}
++    nights = {name: [day for day, one in waits if one == name] for _, name in waits}
++    assert any(max(days) - min(days) > timedelta(days=7) for days in nights.values())
+diff --git a/ml/tests/integration/test_sim_world_owner_habits.py b/ml/tests/integration/test_sim_world_owner_habits.py
+index c2a13a7..52c003d 100644
+--- a/ml/tests/integration/test_sim_world_owner_habits.py
++++ b/ml/tests/integration/test_sim_world_owner_habits.py
+@@ -167,7 +167,7 @@ def test_switched_off_the_manifest_says_what_it_said(options: WorldOptions) -> N
+         # The settings of the realism rebuild, all off.
+         for name in (
+             "opening_bills "
+-            "late_again "
++            "late_again near_enough "
+             "owner_leaves plans_by_sales settled_mix pay_by_books slow_shoes year_memory "
+             "place_year winters price_levels moves_on old_street fills_gaps older_range "
+             "season_ends "
+diff --git a/ml/tests/integration/test_sim_world_store_range.py b/ml/tests/integration/test_sim_world_store_range.py
+index c7af070..1a3e188 100644
+--- a/ml/tests/integration/test_sim_world_store_range.py
++++ b/ml/tests/integration/test_sim_world_store_range.py
+@@ -160,7 +160,7 @@ def test_switched_off_the_manifest_says_what_it_said() -> None:
+         # The settings of the realism rebuild, all off.
+         for name in (
+             "opening_bills "
+-            "late_again "
++            "late_again near_enough "
+             "owner_leaves plans_by_sales settled_mix pay_by_books slow_shoes year_memory "
+             "place_year winters price_levels moves_on old_street fills_gaps older_range "
+             "season_ends "
+diff --git a/ml/tests/integration/test_sim_world_week.py b/ml/tests/integration/test_sim_world_week.py
+index f5c2cef..134a093 100644
+--- a/ml/tests/integration/test_sim_world_week.py
++++ b/ml/tests/integration/test_sim_world_week.py
+@@ -242,6 +242,7 @@ def test_the_manifest_says_how_the_store_was_generated() -> None:
+             "price_levels": False,
+             "moves_on": False,
+             "late_again": False,
++            "near_enough": False,
+             "old_street": False,
+             "fills_gaps": False,
+             "older_range": False,
+@@ -751,6 +752,7 @@ def test_the_options_say_what_the_world_leaves_on_by_default() -> None:
+         "price_levels": False,
+         "moves_on": False,
+         "late_again": False,
++        "near_enough": False,
+         "old_street": False,
+         "fills_gaps": False,
+         "older_range": False,

@@ -1,6 +1,6 @@
 # An order that is below a brand's smallest sum
 
-`world/near_enough.py`, off. Ishnoor's answer of 2 January 2027 (`17-founder-answers-2-january.md`, number 5). It needs `smallest_order`.
+`world/near_enough.py`, off. Ishnoor's answer of 2 January 2027 (`17-founder-answers-2-january.md`, number 5). It needs `smallest_order`. Connected by `trial/near-enough-runtime.diff`, which goes on top of `opening-bills` and `late-again`.
 
 ## Why
 
@@ -28,4 +28,4 @@ One owner in five fills up whatever it is.
 - **A season's order** is filled up as before. He says that a small order can go along with the next one for a season, and that is not in it either.
 - **No socks or laces** to fill up with. This world has shoes and clothes only.
 
-Tests: `tests/world/test_near_enough.py`.
+Tests: `tests/world/test_near_enough.py` and `tests/integration/test_sim_world_near_enough.py`. Seven mistakes were planted in each of the two parts, and all were caught.

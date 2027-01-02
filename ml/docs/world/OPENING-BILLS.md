@@ -1,6 +1,6 @@
 # What an older shop still owes on the first day
 
-**The setting is `opening_bills`, off by default.** The code is `world/opening_bills.py`.
+**The setting is `opening_bills`, off by default.** The code is `world/opening_bills.py`, connected by `trial/opening-bills-runtime.diff`. What it does over four years is being run.
 
 ## What was wrong
 

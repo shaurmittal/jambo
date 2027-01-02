@@ -1,6 +1,6 @@
 # A large brand that is paid late, and then late again
 
-`world/late_again.py`, off and **not connected yet**. Ishnoor's answer of 2 January 2027 to question 43. Large brands
+`world/late_again.py`, off. Connected by `trial/late-again-runtime.diff`, which goes on top of `trial/opening-bills-runtime.diff`. Ishnoor's answer of 2 January 2027 to question 43. Large brands
 only. Small ones are as before (`pays_first`).
 
 ## Why
@@ -38,8 +38,7 @@ and that it has to pay on delivery.
 
 ## What is not done
 
-- **Connecting it**, in `assembly_back_office.py`: I make the patch and a trial of it. An owner does not know this rule,
-  and does not pay earlier because of it. Who was hurt once probably would.
+- An owner does not know this rule, and does not pay earlier because of it. Who was hurt once probably would.
 - Whether it costs a shop anything that can be seen. `PAYING-LATE.md` says how to measure it, and that is the test.
 - A lower limit instead of cash on delivery, and a part to pay when ordering. Ishnoor names both.
 
