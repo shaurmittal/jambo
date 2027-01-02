@@ -33,7 +33,8 @@ PAIRS: Final = (6, 12)
 PAIRS_LARGER: Final = (24, 36)
 PIECES: Final = (5, 24)  # of clothes
 # How much more than they need an owner takes to get an order through: what the store sells of the
-# brand in so many weeks, or this share of what they need, whichever is more.
+# brand in so many weeks, or this share of what they need, whichever is more. And no size that it is
+# filled up with may then last for more than those weeks, with what is there already.
 WEEKS: Final = (4, 26)
 SHARE: Final = (0.0, 1.0)
 
@@ -151,7 +152,7 @@ def large_enough(
         if not here:
             continue
         short = rule.cents - _cents(here.values())
-        filled = _filled_up(day, here, others[brand], short, room - added)
+        filled = _filled_up(day, here, others[brand], short, room - added, more.weeks)
         if filled is not None:
             free_cents -= added + _cents(filled.values()) - _cents(here.values())
             sent |= filled
@@ -196,10 +197,13 @@ def _filled_up(
     others: Sequence[Sells],
     short_cents: int,
     room_cents: int,
+    weeks: float,
 ) -> dict[str, Order] | None:
     """The order with packs added until the brand takes it. None: the owner will not.
 
-    Each pack is of what will run out first: the fewest weeks of sales there and on this order.
+    Each pack is of what will run out first: the fewest weeks of sales there and on this order. A
+    size that would then last for more than these weeks gets none. Without that an owner who lacks
+    one pair of a brand every few days filled up every time, whatever was there from the last time.
     """
     if not others:
         # Nothing of the brand has sold yet, so it can only be more of the same.
@@ -210,11 +214,19 @@ def _filled_up(
     for variant_id, line in here.items():
         if variant_id in units:
             units[variant_id] += line.units
+
+    def more_of(item: Sells) -> int:
+        """The least that can be added of it."""
+        if item.variant_id in now:
+            return item.terms.pack
+        return -(-item.terms.minimum // item.terms.pack) * item.terms.pack
+
     while short_cents > 0:
-        item = min(others, key=lambda x: (max(0, units[x.variant_id]) / x.a_week, x.variant_id))
-        line = now.get(item.variant_id)
-        packs = 1 if line is not None else -(-item.terms.minimum // item.terms.pack)
-        more = packs * item.terms.pack
+        fits = [x for x in others if max(0, units[x.variant_id]) + more_of(x) <= weeks * x.a_week]
+        if not fits:
+            return None
+        item = min(fits, key=lambda x: (max(0, units[x.variant_id]) / x.a_week, x.variant_id))
+        line, more = now.get(item.variant_id), more_of(item)
         room_cents -= more * item.terms.unit_cents
         if room_cents < 0:
             return None
