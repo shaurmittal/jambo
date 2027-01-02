@@ -202,6 +202,7 @@ from jambo_ml.simulate.world.sale_draws import (
 from jambo_ml.simulate.world.scenarios import conditions
 from jambo_ml.simulate.world.season_orders import CLOSES_DAYS, SHOWS_DAYS, book_of, shown_on
 from jambo_ml.simulate.world.season_view import season_view
+from jambo_ml.simulate.world.settled_mix import seen_to_sell, settled_mix
 from jambo_ml.simulate.world.settled_stock import REALLY_SELLS, settled_weeks
 from jambo_ml.simulate.world.settled_stock import SOLD_OF_ASKED as SOLD_OF_ASKED_NOW
 from jambo_ml.simulate.world.shop_limits import (
@@ -578,6 +579,11 @@ class WorldOptions:
     # its stock, rent and staff fit. So it begins with money for a shop of twice its size, and the
     # owner takes home what is over. A new opening still goes by what its owner hoped.
     plans_by_sales: bool = False
+    # Whether the first day's stock of a shop that exists already lies where a year of sales has
+    # shown that it sells (world/settled_mix.py), for the same money. Without it the sizes that
+    # sell most begin with 6 weeks and those that hardly sell with 37, and the stock grows by a
+    # third in the first nine months. A new opening is left alone. It needs fits_its_sales.
+    settled_mix: bool = False
     # Whether as much comes back as to a shop with a door, 2 to 16%, within the shop's own window,
     # and mostly not worn (world/sound_returns.py). Off, a shop draws any share up to 40%.
     sound_returns: bool = False
@@ -1073,6 +1079,20 @@ class WorldOptions:
             raise ValueError(
                 "sale_ladder is about owners who mark down for a reason. It needs reasoned_sales "
                 "and core_styles"
+            )
+        if self.settled_mix and not (
+            self.fits_its_sales
+            and self.core_styles
+            and self.catalog_habits
+            and self.settled_stock
+            and self.store_range
+            and self.shop_sizes
+            and self.collections
+            and self.steady_start
+        ):
+            raise ValueError(
+                "settled_mix is about a shop that knows what it sells. It needs core_styles, "
+                "fits_its_sales and all that this needs"
             )
         if self.plans_by_sales and not (
             self.fits_its_sales
@@ -2462,6 +2482,29 @@ def _number_of_the_shop(seed: int, index: int, first_day: date, options: WorldOp
     raise AssertionError("count() has no end")
 
 
+def _where_it_sells(
+    seed: int,
+    store: Store,
+    rows: Sequence[Variant],
+    habits: CatalogHabits,
+    seasons: StyleSeasons,
+    today: date,
+) -> tuple[Variant, ...]:
+    """The first day's stock by what the owner has seen each shoe sell, and by what is in season."""
+    there = [row for row in rows if row.opening_units]
+    appeal = {
+        (row.style_id, row.color): lifecycle(
+            seed, store.store_id, row.style_id, row.color, spread=habits.appeal_spread
+        ).appeal
+        for row in there
+    }
+    asked = store.weekly_visits * preferences(seed, store).conversion
+    seen = seen_to_sell(seed, store.store_id, appeal, 52 * asked * SOLD_OF_ASKED_NOW)
+    wanted = wanted_by_the_owner(seasons, today, just_opened=False)
+    now = {item: units * wanted[item] for item, units in seen.items()}
+    return settled_mix(rows, now, store.size_weights)
+
+
 def _made_by(seed: int, habits: CatalogHabits, rows: Sequence[Variant]) -> tuple[Variant, ...]:
     """The same shoes, with more of the wanted ones from the brands that are liked here."""
     rule, colors = brand_taste(seed), defaultdict(set)
@@ -3051,6 +3094,8 @@ def world_store(
             rows, wanted_by_the_owner(known_seasons, first_day, just_opened=just_opened)
         )
         not_spent = not_spent_cents(drawn_rows, rows)
+        if options.settled_mix and not just_opened:
+            rows = _where_it_sells(seed, store, rows, habits, known_seasons, first_day)
         opening = rows[: len(opening)]
     # What the shoppers go by. The owner has the seasons without what is hidden here.
     shoppers_seasons, carries = known_seasons, None
