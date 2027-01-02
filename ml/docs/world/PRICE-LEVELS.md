@@ -38,6 +38,6 @@
 | Times the stock is sold in a year | 3.2 | 3.5 |
 | Closed, of 24 | 1 | 1 |
 
-**It holds the line written before.** Single shops move a lot, since most of them ask other prices now: one that went from about 1.5 to 2.15 times cost earns far more, and one that fell to 2.27 earns less. Two cheap places and one own label are too few to say how the ends do.
+**It holds the line written before.** Single shops move a lot, since most of them ask other prices now: one shop now at 2.15 keeps 48 of 100 dollars on its goods where it kept 33, and one now at 2.27 keeps 47 where it kept 56. Two cheap places and one own label are too few to say how the ends do.
 
 **The independent checker found a fault in it:** in 92 of 103 older cheap places nothing at all is left of the cheaper rent, and in 87 of 103 of those with few staff nothing of the lower wages. `sound_shops` sets both to what the goods can bear and never asks why they were low. So in an older shop `price_levels` changes the tags and no more, and its two ends live as well as the middle for another reason than Ishnoor's. Rent also comes to 1 or 2 of 100 dollars there, where he says 8 to 12 is usual and a cheap place is well below. **Open: a floor for rent in `sound_shops`.**
