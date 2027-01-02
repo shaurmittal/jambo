@@ -631,6 +631,10 @@ class WorldOptions:
     # likely as any other, and nothing about the shop says why. It needs catalog_habits and
     # fixed_costs, for a shop that asks little lives by a cheap place or few staff.
     price_levels: bool = False
+    # Some weeks after a season most owners let go of the seasonal shoes that did not sell well, and
+    # what is left of them goes to a bulk buyer (ml/docs/world/SEASON-ENDS.md). Off, they stay until
+    # something new takes their place. It needs core_styles, level_shelves and buying.
+    season_ends: bool = False
     # Some of what an older shop has on the first day is last year's model already
     # (ml/docs/world/OLDER-RANGE.md). Off, its whole range is new that day, and the year after looks
     # like a loss. It needs carry_over, keeps_up and worn_range.
@@ -1240,6 +1244,17 @@ class WorldOptions:
         share = self.markdown_response_share
         if share is not None and (type(share) not in (int, float) or not 0 <= share <= 1):
             raise ValueError(f"A share of stores goes from 0 to 1, so it cannot be {share}")
+        if self.season_ends and not (
+            self.buying
+            and self.core_styles
+            and self.level_shelves
+            and self.range_drops
+            and self.catalog_habits
+        ):
+            raise ValueError(
+                "season_ends is about what is left of a season. It needs buying, core_styles, "
+                "and level_shelves with range_drops and catalog_habits"
+            )
         if self.level_shelves and not (self.range_drops and self.catalog_habits):
             raise ValueError(
                 "level_shelves is about what owners drop, and what they think they will sell. It "
@@ -1247,6 +1262,19 @@ class WorldOptions:
             )
         if not math.isfinite(self.price_level) or self.price_level <= 0:
             raise ValueError(f"The price level cannot be {self.price_level}")
+        if self.older_range and not (
+            self.carry_over
+            and self.keeps_up
+            and self.worn_range
+            and self.collections
+            and self.core_styles
+            and self.demand_habits
+            and self.goods
+        ):
+            raise ValueError(
+                "older_range is about last year's shoes on the first day. It needs carry_over, "
+                "keeps_up and worn_range"
+            )
         if self.sale_draws and not self.tag_price:
             raise ValueError("sale_draws is about shoppers who mind a price. It needs tag_price")
         if self.price_elsewhere and not self.tag_price:
@@ -1255,11 +1283,6 @@ class WorldOptions:
             )
         if self.writes_off and not self.shrinkage:
             raise ValueError("writes_off is about pairs that break in the shop. It needs shrinkage")
-        if self.older_range and not (self.carry_over and self.keeps_up and self.worn_range):
-            raise ValueError(
-                "older_range is about last year's shoes on the first day. It needs carry_over, "
-                "keeps_up and worn_range"
-            )
         if self.worn_range and not (self.goods and self.core_styles and self.demand_habits):
             raise ValueError(
                 "worn_range is about what an old shoe is worth to the range. It needs goods with "
@@ -3723,6 +3746,7 @@ def world_store(
             booking_discount=options.booking_discount,
             brand_swaps=options.brand_swaps,
             fills_gaps=options.fills_gaps,
+            season_ends=options.season_ends,
             stock_rule=stock,
             sales_rule=reasoned,
             no_empty_signs=options.sale_draws,
