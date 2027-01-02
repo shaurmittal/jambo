@@ -28,6 +28,7 @@ from .owner_types import OwnerType
 from .season_view import SeasonView
 from .style_markdowns import StyleMarkdowns, markdowns_by_shoe
 from .supply import Order
+from .year_memory import Before
 
 # No owner buys more than this many times the usual first buy of a style they believe in. A guard
 # rail and an assumption, like every number of an owner here.
@@ -237,6 +238,9 @@ class Line:
     season: SeasonBuy | None = None
     # Whom it is bought from, for an owner who orders on fixed days (order_days.py).
     supplier_id: str | None = None
+    # What the size sold in the year before the days looked back on, for an owner who goes by that
+    # too (year_memory.py). It only sizes a refill. None: they do not, or there is none.
+    before: Before | None = None
 
     def __post_init__(self) -> None:
         if type(self.dropped) is not bool:
@@ -517,6 +521,7 @@ def plan(
             marks_down=policy.style_markdowns is None,
             one_back=policy.one_back,
             at_most=line.at_most,
+            before=line.before,
             phase=-day.toordinal() % policy.orders_every_days
             if looks_tonight
             else phases.get(line.supplier_id),
