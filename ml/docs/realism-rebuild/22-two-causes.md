@@ -73,3 +73,26 @@ From the 15 older shops of [21-shrinking-sales.md](21-shrinking-sales.md) that w
 - **It is wrong if** shops of group B stop losing people too, for then it hides the second cause, or if sales of all shops jump by more than 5% in year one.
 - Beside it, and after it, both mends of this page together (`moves_on` and `old_street`) on the eight fresh towns.
 - Sales that still fall by more than 2% a year after it count as not mended. 4% in every shop is no noise.
+
+## What came out of the first repair (2 January, 17:20 IST, `f6b07ebc`, computed once)
+
+Same 30 places, four years. 15 older shops were open to the end both times. Sales against the first year, middle shop:
+
+| | Year 2 | Year 3 | Year 4 | Older shops closed, of 24 |
+| --- | ---: | ---: | ---: | ---: |
+| Without | 0.87 | 0.78 | 0.83 | 9 |
+| With `moves_on` | 0.86 | 0.77 | 0.80 | 9 |
+
+- **`moves_on` does what it says and does not mend the sales.** People who want a shoe that is not there: 2.0 to 3.7 of 100 visits over the years without it, 1.4 to 1.5 with it. First-year sales are the same (0.999). By the line above, sales that fall by more than 2 of 100 a year are not mended.
+- **Nearly all of it is one step after the first year.** With the two open shops of the fresh towns and a third that closed without it: 17 of 18 older shops sell less in year two, by 17 of 100 in the middle. After that 10 and 11 of 18 fall, and the rest hold or grow. But the mean still falls by 6 and 13 of 100, because a few shops collapse.
+- **`old_street`** changed only one of six older shops of the fresh towns, because nothing happens in most streets. Ten places are too few to judge it.
+
+**Three suspicions that did not hold:**
+
+1. Owners drop shoes that are wanted, because they were sold out. Mostly not: 87 of 100 dropped ones were little wanted.
+2. Every shoe is new on the first day and then ages. Not the cause: with nothing dropped and nothing sold out, wishes for each visit are 1.00, 0.97, 1.01 and 0.99 over four years (18 older shops, by the rules alone).
+3. People who were let down stop coming. No: 1.3 of 100 in every year.
+
+**What is left.** Of 100 who would come, 33 ask in year one and 29 in year two. Since the wishes alone are flat, something that the shop does takes them away. Next suspicion, being measured: what a collection brings makes up for the shoes that go out of fashion (`keeps_up`), and nothing makes up for those that the owner lets go as well.
+
+Scripts: `../rebuild/scripts/two_causes/`.
