@@ -2024,7 +2024,7 @@ class WorldWall:
             if second is None:
                 found.append(first)
             elif second.first_choice == wants.first_choice:  # two of the same stay two of it
-                if first is not None:
+                if first is not None and first != wants:
                     both = {"first_choice": first.first_choice, "alternatives": first.alternatives}
                     first = replace(first, second=replace(second, **both))
                 found.append(first)
