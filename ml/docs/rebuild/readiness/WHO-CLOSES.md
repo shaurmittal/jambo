@@ -43,10 +43,8 @@ Older shops that were open after year one, by what they sold in it. Three sets, 
 - **So closings are no luck. They can be read from the first day's plan and the first year's sales.** I looked for the line of 10 in the numbers, so somebody else has to see it in other towns.
 - **Two things are odd at once.** The middle shop keeps 25 of 100 dollars after its owner is paid, before refunds. That looks far too good for a shoe shop. And the thin ones die within a year. In life, I would think, most shops are thin and go on for years. **The world seems to have too many rich shops and too few that live on little.** That is my reading and no measurement of real shops.
 - Rent and staff are low against the founders' answers (rent 5 to 12 of 100, staff 15 to 25). Dearer bills alone would make the rich ones normal and kill more of the thin ones.
-- **In small shops the owner's pay decides.** Under 300,000 dollars the middle open shop means to pay its owner 19 of 100, above 1,200,000 it is 1. In life the owner of a small shop takes what is left, and does not close over a pay that the shop cannot give.
+- Under 300,000 dollars the middle open shop *means* to pay its owner 19 of 100, above 1,200,000 it is 1.
 
-## What I would try first
-
-One thing at a time, each with its line before it: that the owner of a small shop takes no more than the shop has earned. Then the rent and the staff at the founders' numbers. The Mac takes costs away one at a time already, so I build nothing here.
+**Corrected the same afternoon:** the first version said that the owner's pay decides in small shops, and that one should try a pay that is no more than the shop has earned. **The simulator does that already** (`pay_by_books`, and `pay_tonight` leaves a month of bills in the bank), and nobody closes over a pay. I had looked only at the pay that was planned. So the pay taken is smaller than in the table, and that advice is void. What really left the till of these shops is being measured.
 
 `scripts/who_closes_by_size.py`, `who_closes_bills.py` and `who_closes_bills_read.py` were used for it. They read runs that are not in git.
