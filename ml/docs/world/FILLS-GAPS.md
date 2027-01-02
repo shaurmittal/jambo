@@ -25,3 +25,16 @@ Same places with and without it, four years, on top of `moves_on`.
 - **It works if** the range of the middle shop that lets one go for one, without a shop that made its range smaller on purpose, ends within 5 of 100 of where it began.
 - **It is wrong if** stock at cost in year four is more than 5 of 100 higher against sales than without it, or if two more shops close.
 - **It does not mend the sales** if they still fall by more than 2 of 100 a year. Then there is another cause.
+
+## What came out (2 January, 18:00 IST, `0c87dcc0`, computed once)
+
+Same 30 places over four years, 15 older shops open to the end in every run, all on top of `moves_on`:
+
+| Middle shop | Without | With it |
+| --- | ---: | ---: |
+| Styles on the shelf in year four, of every 100 in year one, for each visitor | 75 | 99 |
+| Stock at cost in year four, for each visitor, against without | 1 | 1.15 |
+| Sales in year four against year one | 0.80 | 0.79 |
+| Older shops closed, of 24 | 9 | 9 |
+
+**It fails its line.** The range stays level, as meant. But it ties up 15 of 100 more money, where 5 was the most, and brings no sale. So a range that gets smaller is not why sales fall: what is missing from it is little wanted. It stays off.

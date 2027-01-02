@@ -160,7 +160,8 @@ def test_switched_off_the_manifest_says_what_it_said() -> None:
         # The settings of the realism rebuild, all off.
         for name in (
             "owner_leaves plans_by_sales settled_mix pay_by_books slow_shoes year_memory "
-            "place_year winters price_levels moves_on old_street fills_gaps "
+            "place_year winters price_levels moves_on old_street fills_gaps older_range "
+            "season_ends "
             "stocks_as_meant hopes_in_sales "
             "fits_its_sales sale_ladder steady_hours tired_owner quiet_hours wall_room pays_first "
             "goods tag_price price_elsewhere worn_range sale_draws local_trade stock_costs "

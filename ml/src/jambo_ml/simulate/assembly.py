@@ -164,6 +164,7 @@ from jambo_ml.simulate.world.new_openings import (
 )
 from jambo_ml.simulate.world.next_size import Beside, NextSize, makes_do, next_size, sizes_beside
 from jambo_ml.simulate.world.old_street import STRETCH_DAYS, changes, people_by
+from jambo_ml.simulate.world.older_range import with_older_ones, years_there
 from jambo_ml.simulate.world.on_the_wall import OnTheWall, Wants, on_the_wall, what_they_ask
 from jambo_ml.simulate.world.opening_hours import (
     OpeningHours,
@@ -630,6 +631,14 @@ class WorldOptions:
     # likely as any other, and nothing about the shop says why. It needs catalog_habits and
     # fixed_costs, for a shop that asks little lives by a cheap place or few staff.
     price_levels: bool = False
+    # Some weeks after a season most owners let go of the seasonal shoes that did not sell well, and
+    # what is left of them goes to a bulk buyer (ml/docs/world/SEASON-ENDS.md). Off, they stay until
+    # something new takes their place. It needs core_styles, level_shelves and buying.
+    season_ends: bool = False
+    # Some of what an older shop has on the first day is last year's model already
+    # (ml/docs/world/OLDER-RANGE.md). Off, its whole range is new that day, and the year after looks
+    # like a loss. It needs carry_over, keeps_up and worn_range.
+    older_range: bool = False
     # A shoe that went back to its brand leaves a place, and the next new shoe takes it
     # (ml/docs/world/FILLS-GAPS.md). Off, the owner drops another old shoe for the new one all the
     # same, so a shop that sends shoes back gets smaller every year. It needs brand_swaps,
@@ -1235,6 +1244,17 @@ class WorldOptions:
         share = self.markdown_response_share
         if share is not None and (type(share) not in (int, float) or not 0 <= share <= 1):
             raise ValueError(f"A share of stores goes from 0 to 1, so it cannot be {share}")
+        if self.season_ends and not (
+            self.buying
+            and self.core_styles
+            and self.level_shelves
+            and self.range_drops
+            and self.catalog_habits
+        ):
+            raise ValueError(
+                "season_ends is about what is left of a season. It needs buying, core_styles, "
+                "and level_shelves with range_drops and catalog_habits"
+            )
         if self.level_shelves and not (self.range_drops and self.catalog_habits):
             raise ValueError(
                 "level_shelves is about what owners drop, and what they think they will sell. It "
@@ -1242,6 +1262,19 @@ class WorldOptions:
             )
         if not math.isfinite(self.price_level) or self.price_level <= 0:
             raise ValueError(f"The price level cannot be {self.price_level}")
+        if self.older_range and not (
+            self.carry_over
+            and self.keeps_up
+            and self.worn_range
+            and self.collections
+            and self.core_styles
+            and self.demand_habits
+            and self.goods
+        ):
+            raise ValueError(
+                "older_range is about last year's shoes on the first day. It needs carry_over, "
+                "keeps_up and worn_range"
+            )
         if self.sale_draws and not self.tag_price:
             raise ValueError("sale_draws is about shoppers who mind a price. It needs tag_price")
         if self.price_elsewhere and not self.tag_price:
@@ -3376,6 +3409,18 @@ def world_store(
             rule=carries,
             replaced=replaced,
         )
+        if options.older_range and not just_opened:
+            # New shoes that go with a season, of all that do. The rest sells all year.
+            seasonal = 1 - core_rule(seed, store.store_id).core_share
+            new = _renews(seed, store.store_id, options).renewed_share
+            years = years_there(
+                seed,
+                store.store_id,
+                {i: k for i, k in shoppers_seasons.keeps.items() if launches[i] == first_day},
+                min(1.0, new / seasonal) if seasonal else 1.0,
+            )
+            shoppers_seasons = with_older_ones(shoppers_seasons, years)
+            resolved["older_range"] = {"/".join(item): n for item, n in years.items()}
         if carries is not None:
             resolved["carry_over"] = asdict(carries) | {
                 "keeps": {"/".join(i): part for i, part in shoppers_seasons.keeps.items()}
@@ -3701,6 +3746,7 @@ def world_store(
             booking_discount=options.booking_discount,
             brand_swaps=options.brand_swaps,
             fills_gaps=options.fills_gaps,
+            season_ends=options.season_ends,
             stock_rule=stock,
             sales_rule=reasoned,
             no_empty_signs=options.sale_draws,
@@ -3774,7 +3820,7 @@ def world_store(
             seed,
             store,
             rows,
-            known_seasons if options.goods else None,
+            shoppers_seasons if options.goods else None,
             first_day,
             {
                 style: [

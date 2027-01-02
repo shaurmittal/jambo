@@ -212,6 +212,7 @@ from jambo_ml.simulate.world.rescues import (
     weeks_left,
     what_to_buy,
 )
+from jambo_ml.simulate.world.season_ends import SeasonEnds, season_ends
 from jambo_ml.simulate.world.season_orders import (
     Book,
     OrdersAhead,
@@ -550,6 +551,8 @@ class WorldBackOffice:
     brand_swaps: bool = False
     # Whether a place that a shoe left by going back to its brand counts as room for a new one.
     fills_gaps: bool = False
+    # Whether the owner decides about every seasonal shoe once its season is over (season_ends.py).
+    season_ends: bool = False
     # What it cost to find somebody for hours that nobody was there for, from one day to another at
     # so much of the usual hours (world/thin_floor.py). None: nobody is paid for that.
     cover: Callable[[date, date, int], int] | None = None
@@ -930,6 +933,9 @@ class WorldBackOffice:
     _dropped: dict[tuple[str, str], date] = field(init=False, default_factory=dict)
     # With fills_gaps: the places of shoes that went back to a brand and that nothing new has taken.
     _empty_places: int = field(init=False, default=0)
+    _ends_rule: SeasonEnds | None = field(init=False, default=None)
+    # With season_ends: the last day of the season after which the owner last looked at an item.
+    _season_looked: dict[tuple[str, str], date] = field(init=False, default_factory=dict)
     # Of those, the items whose leftovers were cleared out, and the variants that go tomorrow.
     _cleared: set[tuple[str, str]] = field(init=False, default_factory=set)
     _to_clear: tuple[str, ...] = field(init=False, default=())
@@ -1070,6 +1076,8 @@ class WorldBackOffice:
         self._drop_rule = (
             drop_rule(self.seed, self.store_id, self.owner) if self.range_drops else None
         )
+        if self.season_ends:
+            self._ends_rule = season_ends(self.seed, self.store_id)
         if self.level_shelves is not None:
             if self._drop_rule is None:
                 raise ValueError("Only an owner who drops items has leftovers to clear out")
@@ -1404,6 +1412,8 @@ class WorldBackOffice:
             }
         if self._drop_rule is not None:
             settings["range_drops"] = asdict(self._drop_rule)
+        if self._ends_rule is not None:
+            settings["season_ends"] = asdict(self._ends_rule)
         if self._patience is not None:
             settings["late_patience"] = asdict(self._patience)
         if self.careful_refills:
@@ -2844,6 +2854,7 @@ class WorldBackOffice:
         self._mark_down(
             {v: bps for v, bps in self._marked_down.items() if visible.recorded_units(v) > 0}, today
         )
+        self._end_the_seasons(today, visible)
         self._look_at_the_range(today, visible)
         self._make_the_range_smaller(today, visible)
         fast = frozenset(item for item in self._fast if item not in self._dropped)
@@ -3551,6 +3562,51 @@ class WorldBackOffice:
         """The days of the season that are left once a box that is ordered tonight is there."""
         comes = today + timedelta(days=min(self.terms[r.variant_id].lead_days for r in sizes))
         return (end - comes).days + 1
+
+    def _end_the_seasons(self, today: date, visible: Visible) -> None:
+        """Drop the seasonal shoes that did not sell well, some weeks after their season.
+
+        Only of a season that ended while the owner watched. What is bought for the next one, or
+        still coming, stays.
+        """
+        if self._ends_rule is None or self._core_rule is None:
+            return
+        length = self._core_rule.season_days
+        over: dict[tuple[str, str], tuple[date, date]] = {}
+        for item in self._on_sale(today):
+            begins = self._seasons_begin.get(item)
+            if begins is None:
+                continue
+            coming = season_of(begins, length, today)[0]
+            if coming <= today:
+                continue  # it is on
+            began = in_year(begins, coming.year - 1)
+            ended = began + timedelta(days=length - 1)
+            if (
+                ended >= self.first_day
+                and (today - ended).days >= self._ends_rule.after_days
+                and self._season_looked.get(item) != ended
+            ):
+                over[item] = began, ended
+        sold: Counter[tuple[str, str]] = Counter()
+        left: Counter[tuple[str, str]] = Counter()
+        bought: set[tuple[str, str]] = set()
+        for row in self._known(today):
+            item = row.style_id, row.color
+            if item not in over:
+                continue
+            since = max(self.first_day, over[item][0], row.launch)
+            if since <= today:
+                sold[item] += visible.units_sold(row.variant_id, since, today)
+            left[item] += max(0, visible.recorded_units(row.variant_id))
+            ahead = (row.variant_id, self._next_season(row, today)) in self._bought_ahead
+            if ahead or self._on_order(row.variant_id):
+                bought.add(item)
+        for item, (_, ended) in over.items():
+            self._season_looked[item] = ended
+            if item not in bought and not self._ends_rule.stays(sold[item], left[item]):
+                self._dropped[item] = today
+                self._empty_places += 1
 
     def _look_at_the_range(self, today: date, visible: Visible) -> None:
         """Drop some of what sells least, on an evening when this owner looks at the range."""
