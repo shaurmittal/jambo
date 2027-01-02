@@ -1138,11 +1138,11 @@ class WorldOptions:
             )
         if self.place_year and not (self.store_calendar and self.conditions and self.departments):
             raise ValueError(
-                "place_year gives the months of a shop's own calendar, by how hard the winters are "
+                "place_year is about the months of a shop's own calendar, by how hard winters are "
                 "there. It needs store_calendar, conditions and departments"
             )
         if self.winters and not self.departments:
-            raise ValueError("winters are about goods for the cold. It needs departments")
+            raise ValueError("winters is about goods for the cold. It needs departments")
         if self.slow_shoes and not (self.core_styles and self.range_drops):
             raise ValueError(
                 "slow_shoes is about all-year shoes that run out of sizes and leave. It needs "

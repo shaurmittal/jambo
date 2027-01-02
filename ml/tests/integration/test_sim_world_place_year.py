@@ -17,9 +17,9 @@ MONTHS, SNOW = replace(OFF, place_year=True), replace(OFF, winters=True)
 
 def test_both_are_off_and_say_what_they_need() -> None:
     assert not WorldOptions().place_year and not WorldOptions().winters
-    with pytest.raises(ValueError, match="place_year gives the months"):
+    with pytest.raises(ValueError, match="place_year is about"):
         WorldOptions(place_year=True)
-    with pytest.raises(ValueError, match="winters are about"):
+    with pytest.raises(ValueError, match="winters is about"):
         WorldOptions(winters=True)
 
 
