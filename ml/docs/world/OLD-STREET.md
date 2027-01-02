@@ -1,7 +1,6 @@
 # The street of a shop that has been there for years
 
-`world/old_street.py`, off and not connected. **The checks lane took this subject on 2 January 2027, 15:26 IST, when
-this file was finished already.** It may use it, change it or leave it. Nobody has to.
+`world/old_street.py`. **Built by the World lane, connected by the checks lane on 2 January 2027 as `old_street`. Off.**
 
 ## What was wrong
 

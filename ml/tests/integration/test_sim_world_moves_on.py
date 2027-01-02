@@ -7,10 +7,12 @@ from functools import lru_cache
 
 import pytest
 
+from jambo_ml.simulate import assembly
 from jambo_ml.simulate.assembly import WorldOptions, world_store
 from jambo_ml.simulate.audit.dice import REBUILT
 from jambo_ml.simulate.audit.paired import run_stores
 from jambo_ml.simulate.core.checks import check_who_moves_on
+from jambo_ml.simulate.core.clock import business_days
 from jambo_ml.simulate.core.interfaces import DayDemand, Request
 from jambo_ml.simulate.world.markdown_steps import shoe_of
 
@@ -73,3 +75,29 @@ def test_a_day_on_which_somebody_forgets_what_is_there_is_refused() -> None:
     ):
         with pytest.raises(ValueError, match="forgot what is there"):
             check_who_moves_on(scenario, made, now, seen)
+
+
+def test_who_has_nothing_in_mind_any_more_asks_for_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    scenario = lived(STORES[0], ON)[0]
+    day = business_days(scenario.store, FIRST, DAYS)[60]
+    made = scenario.demand.requests_for(day, {})
+    left = shoe_of(made.requests[0].first_choice)
+    monkeypatch.setattr(assembly, "in_mind", lambda *_: None)
+    now = scenario.wall._in_mind(scenario.wall.forgets, day.day, made, {}, {left: 500})
+    wanted = {left} - {shoe_of(one.first_choice) for one in now.requests}
+    assert wanted == {left} and now.visits == made.visits
+    alone = [one for one in made.requests if one.second is None]
+    stay = [one for one in alone if shoe_of(one.first_choice) != left]
+    assert len(stay) < len(alone) and set(stay) <= set(now.requests)
+
+
+def test_who_wants_two_of_a_shoe_that_is_there_keeps_every_wish_as_it_was() -> None:
+    """The second pair can have other ways out than the first. They are none of our business."""
+    scenario = lived(STORES[0], ON)[0]
+    day = business_days(scenario.store, FIRST, DAYS)[60]
+    made = scenario.demand.requests_for(day, {})
+    one = next(wish for wish in made.requests if wish.alternatives)
+    two = replace(one, second=replace(one, alternatives=one.alternatives[:-1], second=None))
+    made = replace(made, requests=(two,))
+    now = scenario.wall._in_mind(scenario.wall.forgets, day.day, made, {}, {})
+    assert now == made
