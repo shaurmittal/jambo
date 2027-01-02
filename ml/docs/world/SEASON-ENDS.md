@@ -37,3 +37,14 @@ The same 30 places as before, four years, on top of `moves_on`, older shops that
 - **It works if** the middle shop sells at least 5 of 100 more in year four than without it.
 - **It is wrong if** the middle shop sells more than 3 of 100 less in year one, if more than two more older shops close, or if the styles on the shelf fall by more than a fifth against without it.
 - **The sales are still not mended** if they fall by more than 2 of 100 a year.
+
+## What came out (2 January, 19:25 IST, `4a569943`, computed once)
+
+| 15 older shops open to the end both times, sales against year one | Year 2 | Year 3 | Year 4 |
+| --- | ---: | ---: | ---: |
+| Without, middle and mean | 0.86, 0.84 | 0.77, 0.82 | 0.80, 0.76 |
+| With it, middle and mean | 0.86, 0.85 | 0.77, 0.83 | 0.72, 0.76 |
+
+Older shops closed: 9 of 24 both times. Year one is the same.
+
+**It fails its line:** year four had to be 5 of 100 higher, and it is not higher at all. Three shops gain (+0.05 to +0.25), three lose (-0.06 to -0.17), the rest hardly move. So the money in last year's shoes goes with the slide and is not shown to cause it. It stays off.
