@@ -2,11 +2,13 @@
 
 from dataclasses import dataclass
 from datetime import date
+from fractions import Fraction
 from math import isqrt
 from random import Random
 
 from .habits import USUAL, OwnerHabits, percent_off
 from .season_view import SeasonView
+from .year_memory import Before
 
 
 @dataclass(frozen=True)
@@ -162,13 +164,19 @@ def _target(
     habits: OwnerHabits,
     seasons: SeasonView | None,
     one_back: bool = False,
+    before: Before | None = None,
 ) -> int:
     """Base demand over the wait and review period, plus optional safety stock.
 
-    Demand goes on as in the days seen, or changes with the seasons the owner sees coming.
+    Demand goes on as in the days seen, or changes with the seasons the owner sees coming. With
+    before the year before those days counts too, as much as the owner goes by it.
     """
     # Keep isolated sales from triggering both a longer wait and a safety margin.
-    buffered = adaptive and s.sold_28d >= 3
+    counted = Fraction(s.sold_28d)
+    if before is not None:
+        # What was sold in the year before is no isolated sale, as far as the owner goes by it.
+        counted += Fraction(before.sold * before.counts_as, before.evenings)
+    buffered = adaptive and counted >= 3
     wait = terms.lead_days
     if buffered:
         # The first boxes to arrive can understate the wait on outstanding orders.
@@ -182,8 +190,15 @@ def _target(
     percent = 100
     if seasons is not None and s.sold_28d:
         percent = seasons.percent(s.as_of, exposure, wait + review_days)
-    shares = 100 * exposure
-    target = (s.sold_28d * (wait + review_days) * percent + shares - 1) // shares
+    units, shares = s.sold_28d * percent, 100 * exposure
+    if before is not None:
+        last_year = 100
+        if seasons is not None and before.sold:
+            # Those days and the last weeks together, for they lie between it and tonight.
+            last_year = seasons.percent(s.as_of, before.days + s.look_back_days, wait + review_days)
+        units = units * before.evenings + before.sold * before.counts_as * last_year
+        shares = 100 * before.evenings * (exposure + before.counts_as)
+    target = (units * (wait + review_days) + shares - 1) // shares
     if buffered and habits.margin_pct:
         # ceil(margin * sqrt(target)) using integer arithmetic. The margin is usually 1.3.
         target += isqrt((habits.margin_pct**2 * target - 1) // 10_000) + 1
@@ -207,6 +222,7 @@ def decide(
     one_back: bool = False,
     at_most: int | None = None,
     phase: int | None = None,
+    before: Before | None = None,
 ) -> Decision:
     """Single line. Caller reserves budget and increments on_order on acceptance.
 
@@ -214,7 +230,8 @@ def decide(
     one_back a single sale in the days looked at asks for one unit at most (level_shelves.py).
     at_most is the most a careful owner orders of this line tonight (careful_refills.py), before the
     supplier's packs and the owner's own hand. None: no limit. phase says on which of the
-    review_days the owner looks at this line (order_days.py). None: on one of its own.
+    review_days the owner looks at this line (order_days.py). None: on one of its own. before is
+    what the size sold in the year before the days looked at (year_memory.py). None: nobody asks.
     """
     if s.look_back_days != habits.look_back_days:
         raise ValueError("snapshot does not look back over the days this owner looks at")
@@ -226,6 +243,7 @@ def decide(
         or (at_most is not None and at_most < 0)
         or type(seasons) not in (SeasonView, type(None))
         or type(phase) not in (int, type(None))
+        or type(before) not in (Before, type(None))
         or type(allowance_floor) is not bool
         or type(keep_stocked) is not bool
         or type(review_days) is not int
@@ -249,7 +267,9 @@ def decide(
     markdown = 0
     if marks_down and s.recorded > 0 and s.days_since_sale >= habits.markdown_after_days:
         markdown = markdown_of(key, habits)
-    target = _target(s, terms, review_days, adaptive, allowance_floor, habits, seasons, one_back)
+    target = _target(
+        s, terms, review_days, adaptive, allowance_floor, habits, seasons, one_back, before
+    )
     # Zero recorded sales may reflect an empty shelf throughout the window.
     if keep_stocked:
         target = max(1, target)
