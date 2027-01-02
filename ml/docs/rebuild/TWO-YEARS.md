@@ -172,4 +172,4 @@ No training label before that holds, and before sales stay flat in years two to 
 
 **What is still not right:** the stock goes on creeping up. In the 12 shops a year's sales are 2.8 times the stock at the end of the first year, then 2.6, 2.3 and 2.1. So "the stock stays after the first year", which I wrote from the second year alone, is true of the second year only.
 
-**What it means for the data:** records of older shops should begin after 52 weeks that nobody sees. Sales pass, on few shops. Closings do not, so no training label is made.
+**What it means for the data:** records of older shops should begin after 52 weeks that nobody sees. **Neither of Ishnoor's two conditions holds, so no training label is made.** Sales looked flat in these 21 shops. In the independent checker's 36 shops that stayed open they fall by 7 of 100 a year, 0.93 (0.87 to 0.95) (`readiness/FOUR-YEARS.md` on `cloud/rebuild-check`). That is more shops, and it counts.
