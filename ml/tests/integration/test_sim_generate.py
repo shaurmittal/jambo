@@ -374,6 +374,7 @@ NEEDS = {
     "slow_shoes": ("core_styles", "range_drops"),
     "year_memory": ("core_styles",),
     "place_year": ("store_calendar", "departments", "core_styles", "goods"),
+    "old_street": ("lasting_loss",),
     "moves_on": ("on_the_wall",),
     "price_levels": ("catalog_habits", "fixed_costs"),
     "winters": ("departments", "core_styles", "goods"),

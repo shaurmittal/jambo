@@ -71,4 +71,5 @@ From the 15 older shops of [21-shrinking-sales.md](21-shrinking-sales.md) that w
 - The same 33 places with it, beside the run without it, and 16 places in eight fresh towns with and without it, four years each.
 - **It works if** in shops that keep their styles the row above no longer rises by more than a fifth.
 - **It is wrong if** shops of group B stop losing people too, for then it hides the second cause, or if sales of all shops jump by more than 5% in year one.
+- Beside it, and after it, both mends of this page together (`moves_on` and `old_street`) on the eight fresh towns.
 - Sales that still fall by more than 2% a year after it count as not mended. 4% in every shop is no noise.

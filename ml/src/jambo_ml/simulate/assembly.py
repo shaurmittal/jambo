@@ -163,6 +163,7 @@ from jambo_ml.simulate.world.new_openings import (
     what_the_owner_knows,
 )
 from jambo_ml.simulate.world.next_size import Beside, NextSize, makes_do, next_size, sizes_beside
+from jambo_ml.simulate.world.old_street import STRETCH_DAYS, changes, people_by
 from jambo_ml.simulate.world.on_the_wall import OnTheWall, Wants, on_the_wall, what_they_ask
 from jambo_ml.simulate.world.opening_hours import (
     OpeningHours,
@@ -629,6 +630,11 @@ class WorldOptions:
     # likely as any other, and nothing about the shop says why. It needs catalog_habits and
     # fixed_costs, for a shop that asks little lives by a cheap place or few staff.
     price_levels: bool = False
+    # A street has a past. What can take people from it or bring them happens at the same pace in
+    # every year, before the first day too (ml/docs/world/OLD-STREET.md). Off, an older shop begins
+    # with a street where nothing ever happened, and then loses people in its second year. It needs
+    # lasting_loss, whose place it takes in every shop that is no new opening.
+    old_street: bool = False
     # Shoppers forget a shoe that left the shop, and want one that is there (ml/docs/world/
     # MOVES-ON.md). Off, every shoe a shop ever had goes on having people who want it, so a shop
     # that changes its range loses more people every year. It needs on_the_wall.
@@ -1248,6 +1254,11 @@ class WorldOptions:
             raise ValueError(
                 "trades_calendar is about when new seasonal goods come. It needs goods, with "
                 "core_styles, and the new styles of collections"
+            )
+        if self.old_street and not self.lasting_loss:
+            raise ValueError(
+                "old_street is about when people are lost to a street for good. It needs "
+                "lasting_loss"
             )
         if self.moves_on and not self.on_the_wall:
             raise ValueError(
@@ -2328,6 +2339,7 @@ class WorldDemand:
     seasons: StyleSeasons | None = None  # None: no style is wanted less out of a season
     baskets: Baskets | None = None  # None: nobody wants two things. policy has it in its buyers
     next_size: NextSize | None = None  # None: nobody takes a size up or down
+    past: bool = False  # the street of an older shop, which has one (old_street.py)
     beside: Mapping[str, Beside] = field(default_factory=dict)  # of every variant, for next_size
     fits: WorldFits | None = None  # None: every shoe is true to size
     # What each supplier is like, by id. None: no shoe is ever stopped
@@ -2402,6 +2414,9 @@ class WorldDemand:
         calendar = _conditions(seed, store, day.day, options)
         if self.loss is not None:
             comes = share_that_comes(self.loss, day.day)
+            calendar = replace(calendar, calendar_factor=calendar.calendar_factor * comes)
+        if self.past:
+            comes = people_by(seed, store.store_id, self.first_day, day.day)
             calendar = replace(calendar, calendar_factor=calendar.calendar_factor * comes)
         if self.begins is not None:
             knows = share_that_knows(self.begins, self.first_day, day.day)
@@ -2733,6 +2748,17 @@ def world_store_id(
     return _profile(seed, _number_of_the_shop(seed, index, first_day, options), options).store_id
 
 
+def _written_street(seed: int, store_id: str, first_day: date, days: int) -> dict[str, object]:
+    """What happens to the street of an older shop, from before the first day to the last."""
+    found: dict[str, list[dict[str, object]]] = {"lost": [], "won": []}
+    for stretch in range(-1, (days - 1) // STRETCH_DAYS + 1):
+        both = changes(seed, store_id, first_day, stretch)
+        for name, change in zip(found, both, strict=True):
+            if change is not None:
+                found[name].append(_written_loss(change))
+    return dict(found)
+
+
 def _written_loss(loss: LastingLoss) -> dict[str, object]:
     """For the manifest, which is JSON and has no dates."""
     ends = None if loss.ends is None else loss.ends.isoformat()
@@ -2875,7 +2901,7 @@ def _staff(
     is to come is in neither, nor what made the street quieter for good.
     """
     store, shoes = wants.store, wants.store.segment != "apparel"
-    usual_demand = replace(wants, loss=None, begins=None)
+    usual_demand = replace(wants, loss=None, begins=None, past=False)
 
     def expected(day: date) -> tuple[float, ...]:
         return usual_demand._traffic(*business_days(store, day, 1))
@@ -3216,7 +3242,12 @@ def world_store(
         share = wrong_box_share(seed, store.store_id, shoes=store.segment != "apparel")
         resolved["wrong_boxes"] = share
         shop_floor = WorldFloor(seed, store.store_id, share, all_alike(rows))
-    loss = lasting_loss(seed, store.store_id, first_day) if options.lasting_loss else None
+    past = options.old_street and not is_new_opening(seed, store.store_id)
+    loss = None
+    if options.lasting_loss and not past:
+        loss = lasting_loss(seed, store.store_id, first_day)
+    if past:
+        resolved["old_street"] = _written_street(seed, store.store_id, first_day, days)
     if options.lasting_loss:
         # Also when it begins after the run, so that a longer run says the same.
         resolved["lasting_loss"] = None if loss is None else _written_loss(loss)
@@ -3817,6 +3848,7 @@ def world_store(
         shoppers_seasons,
         two,
         next_size=makes_do_with,
+        past=past,
         beside={} if makes_do_with is None else sizes_beside(rows),
         fits=fit_of,
         stock_of=stock_of,
