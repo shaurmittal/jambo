@@ -53,7 +53,7 @@ Counting, only in the rebuilt world: the best shoes every week -0.4 (-0.6 to -0.
 
 ## Later the same day: the newest rules, on other shops
 
-24 fresh shops (seeds 3737, 3838 and 3939), the world of the morning (`3759ff7e`), a year, computed once. **Do not read this beside the table above as an improvement:** these shops are larger (762,000 dollars a year in the middle against 477,000) and fewer lose money (2 of 24). The same shops in the world of the night are being run, and only that comparison counts.
+24 fresh shops (seeds 3737, 3838 and 3939), the world of the morning (`3759ff7e`), a year, computed once. **Do not read this beside the table above as an improvement:** these shops are larger (762,000 dollars a year in the middle against 477,000) and fewer lose money (2 of 24). The fair comparison is below.
 
 | The decision | Points of sales, 26 weeks | Gain / lose |
 | --- | ---: | ---: |
@@ -65,3 +65,22 @@ Counting, only in the rebuilt world: the best shoes every week -0.4 (-0.6 to -0.
 | An owner who knows no seasons | +1.1 (-0.4 to +4.7) | 12 / 7 |
 | Refills to six weeks | +0.9 (-0.2 to +1.5) | 12 / 4 |
 | A buyer who knows only six weeks | +2.4 (+0.7 to +5.5) | 16 / 6 |
+
+### The same 24 shops in the world of the night
+
+`5b084950` against `3759ff7e`, each shop against itself, computed once. Between them lie `settled_mix`, `slow_shoes`, `pay_by_books`, `two_sellers` and the mended smallest order.
+
+**The shops are better run.** The owner earns 2.9 points of sales more in 26 weeks (1.5 to 3.8), in 21 of 24 shops. In the middle shop the stock is 20.9 weeks (24.2), and 23.7 of 100 first choices are not there (28.4).
+
+**What a decision is worth has not changed.** Change in its gain, points of sales, middle shop:
+
+| The decision | The night | Now | Change, shop by shop |
+| --- | ---: | ---: | ---: |
+| Never marks down | +1.0 | +0.8 | +0.1 (-0.2 to +0.6) |
+| Half the staff hours | -2.3 | -2.9 | 0.0 (-0.3 to +0.4) |
+| A buyer who knows only six weeks | +2.3 | +2.4 | -0.2 (-1.0 to +0.7) |
+| Refills to six weeks | +0.9 | +0.9 | +0.3 (0.0 to +0.9) |
+| Prices 10% higher | +0.9 | 0.0 | +0.1 (-0.9 to +0.3) |
+| An owner who knows no seasons | +0.5 | +1.1 | +0.7 (-0.2 to +1.1) |
+
+So the nicer numbers on these shops come from the shops. **In larger and healthier shops the lazy rules pay less.** That was not looked for, and it is one group of 24. The two lazy rules, never marking down and a plain six-week buyer, are as open as they were.
