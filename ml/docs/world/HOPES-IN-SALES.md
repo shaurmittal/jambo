@@ -50,4 +50,25 @@ The real closings are R4-037: US shoe firms by age. The 62% are US founders of a
 - **The fourth year of the fresh ones** is no better than the second (4 of 12).
 - New openings over 800,000 dollars were not run.
 
+## Two later runs (2 January 2027)
+
+**It may help less than the table above says.** In another 13 new openings of up to 400,000 dollars (seeds 6801 to 6830, four years, this rule together with `stocks_as_meant` and `year_memory`) 11 closed with them and 11 without. 13 is few.
+
+**Better markups do not save new openings.** 33 fresh ones of up to 800,000 dollars (seeds 7001 to 7070, four places each, two years, `9713feb2`, this rule on in both, computed once):
+
+| | Without `price_levels` | With it |
+| --- | ---: | ---: |
+| Closed in year one | 2 of 33 | 1 of 33 |
+| Closed in year two | 6 of 31 | 6 of 32 |
+| **Closed within two years** | **8 of 33: 24% (13 to 41)** | **7 of 33: 21% (11 to 38)** |
+| Middle markup | 2.28 | 2.34 |
+
+Shop against shop 2 closed only without it and 1 only with it. What was written before the run was: fewer must close, or markups are not the cause. They are not.
+
+**Two leads from older runs were looked at in these fresh shops.**
+- *Goods that take 42 of 100 dollars or more:* does not hold. 2 of 10 below it closed and 6 of 23 above it.
+- *Small shops:* **holds.** Under 200,000 dollars a year at the pace of the first year 8 of 16 closed, above it none of 17. With `price_levels` 6 of 15 and 1 of 18. In life small firms close more often too (R4-038), but not so that one size hardly ever does.
+
+**When they close is wrong.** Of 79 new openings with this rule (the 46 above and these 33) 6 closed in year one and 18 of the 73 left in year two: 8 and 25 of 100. Ishnoor asks for 15 to 20 and then 10 to 12.
+
 **What real shop data would settle it:** what a pilot owner wrote in the plan for the bank or the landlord, beside the sales of the first year.
