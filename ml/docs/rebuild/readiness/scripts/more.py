@@ -106,7 +106,9 @@ for y in ("late", "short"):
 
 # 3. Where is the uncertainty of the bank balance? Put the truth in for one part at a time.
 post = (
-    table("postings").collect().with_columns(goods=pl.col("reference").str.starts_with("supplier"))
+    table("postings")
+    .collect()
+    .with_columns(goods=pl.col("reference").str.contains("/receipt/", literal=True))
 )
 bank = table("cash").select(*KEY, "day", "cash_cents").collect()
 cut = (
