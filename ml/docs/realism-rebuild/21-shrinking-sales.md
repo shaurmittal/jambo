@@ -66,3 +66,32 @@ Measured on 1,500 streets by the rules of the street alone (`docs/rebuild/script
 - **It does not explain years three and four.** After year two the street is flat, and the checker's shops go on falling by 10% a year.
 - **The checker's three towns are a little unlucky.** Two of them slide into a slump in year four (0.95 and 0.98 for the country alone). That is 1 to 2% a year at most.
 - So the larger part is inside the shops, and is being measured.
+
+## Second finding: the shoe people want is no longer in the shop
+
+33 places followed for four years (`439577c4`, seeds 8303, 8311, 8317, 6101, 6202, 6303, 6404, 6505, at most 5,000 pairs on the first day). 30 were small enough. 14 closed, 15 older ones and one new one were open to the end. The tables are of those 15, computed once (`docs/rebuild/scripts/three_tests/leak.py`).
+
+| Against year 1, middle shop | Year 2 | Year 3 | Year 4 |
+| --- | ---: | ---: | ---: |
+| Sales | 0.87 | 0.78 | 0.83 |
+| Visits | 0.93 | 0.93 | 0.93 |
+| Visitors who ask for a shoe | 0.94 | 0.98 | 0.91 |
+| Got their first choice, of those who ask | 1.02 | 1.01 | 0.96 |
+| Pairs on a bill | 1.00 | 0.99 | 0.99 |
+| Price of a pair | 0.99 | 0.98 | 1.03 |
+| Stock at cost | 1.18 | 1.30 | 1.18 |
+| Pairs sold | 0.89 | 0.87 | 0.80 |
+
+| Of 100 visits, mean | Year 1 | Year 2 | Year 3 | Year 4 |
+| --- | ---: | ---: | ---: | ---: |
+| Wanted a shoe that was there in no size, or not to be seen | 2.4 | 3.6 | 5.1 | **6.2** |
+
+- **That last row rises in 15 of 15 shops**, and in 11 of 11 without town 8311. Most of these people never ask, so a count of those who leave without their size does not see them.
+- **Of the fall on a log scale (mean -0.31), visits make up 0.08, and the shoe that is not there 0.07 to 0.12.** The range is there because some of those people ask for another shoe, and I did not count how many.
+- **One town weighs a lot.** The four shops of 8311 lose far more than the rest, and one of them never takes in a new shoe. Without that town the mean fall is 0.115 in three years, about 4% a year, and the middle shop is at 1.02 in year four against year three. So "7% a year for ever" is partly three towns of luck.
+- **Not the cause:** price, pairs on a bill, and at most a little the sizes of shoes that are there.
+- **Beside the checker:** the same direction. The checker saw it as "no size of it is there", 11 to 20 of 100 wishes, in other shops. They also saw a fall in sizes in the last year, which is weaker here.
+
+**Two causes are mixed in it.** Owners drop or do not replace shoes that still sell. And our shoppers never stop wanting a shoe that left the shop: a visitor in year four can still be drawn to one that went in year one. Some of them leave without a word, and a real visitor who never saw it would look at what is there. That second part would be a fault of ours, and Ishnoor has been asked.
+
+**What was not checked:** larger shops, why each shoe left, and any real shop.
