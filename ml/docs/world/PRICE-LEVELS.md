@@ -1,0 +1,28 @@
+# What a shop asks as a whole, and what the ends live by
+
+`price_levels`, in `world/price_levels.py`. Off by default, and not in the rebuilt world yet. Built by the checks lane on 2 January 2027 after Ishnoor's answer ([20-markups.md](../realism-rebuild/20-markups.md)).
+
+**What was wrong.** A shop drew its middle markup from 1.6 to 3.2 times cost, and nothing about the shop said why. Of 160 opening shops, 27 of 100 asked under 1.9 and 15 of 100 over 2.8. Ishnoor says an ordinary shop of brands goes broke at the low end, and that hardly any reseller asks over 2.8 for everything.
+
+| 160 shops, middle tag of the opening range | Before | With it |
+| --- | ---: | ---: |
+| Middle shop | 2.17 | 2.37 |
+| Under 1.9 | 27% | 8% |
+| 2.2 to 2.5 | 20% | 49% |
+| Over 2.8 | 15% | 7% |
+
+| Kind | Share | Asks | Lives by | Where from |
+| --- | ---: | --- | --- | --- |
+| Sells brands | 83% | 1.95 to 2.75, likeliest 2.35 | as before | The level: Ishnoor. The width: our estimate |
+| Cheap place | 5% | 1.6 to 1.9 | 0.4 of the rent, 0.9 of the wages | That there are such shops: Ishnoor. How many and how much: **our guess** |
+| Self-service | 5% | 1.6 to 1.9 | 0.5 of the wages, 0.7 of the rent | The same |
+| Own label | 7% | 2.8 to 3.6 | nobody else has its shoes, so they are dear beside nobody | The same |
+
+**Not in it, and it matters:**
+- His low-priced shops also turn their stock 3 to 4 times a year, get rebates, or never mark down. None of that is drawn here. So a shop that asks little may still do worse than his do.
+- Brands that forbid discounts are not modelled for a whole shop.
+- `sound_shops` trims the costs of an older shop to what its goods can bear, whatever they were. There, most of the cheaper rent can be lost in the trimming.
+
+**What would prove it wrong:** price lists with costs of twenty real shops whose middle markups lie as often at 1.8 or 3.0 as at 2.3.
+
+**How it was checked:** 8 tests, and 9 planted mistakes. Two slipped through at first, the tests were made stricter, and now all nine are found. A test also found a real fault: rent was drawn anew after the discount and wiped it out.

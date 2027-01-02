@@ -528,6 +528,8 @@ def prices_elsewhere(
     costs: Mapping[str, int],
     tags: Mapping[str, int],
     opening: Collection[str] = (),
+    *,
+    own_label: bool = False,
 ) -> dict[str, float]:
     """What each style costs elsewhere, in cents. Hidden.
 
@@ -535,6 +537,9 @@ def prices_elsewhere(
     whose tags are far above the trade's is dearer than others for a part of that, and a shoe that
     is far above the rest of the shop is dearer than elsewhere for a part of that. What is usual in
     the shop goes by its opening range. Without one it goes by all the styles there are.
+
+    A shop with its own label (price_levels.py) is beside nobody: there is no same shoe elsewhere.
+    So all of its level has a reason, and what one shoe is above the rest still has only a part.
     """
     if not costs or set(costs) != set(tags) or min(*costs.values(), *tags.values()) <= 0:
         raise ValueError("every style needs a cost and a tag above 0")
@@ -542,7 +547,7 @@ def prices_elsewhere(
     def draw(name: str) -> Random:
         return Random(f"goods-elsewhere-v1/{seed}/{store_id}/{name}")
 
-    of_the_shop = draw("of-the-shop").uniform(*HAS_A_REASON)
+    of_the_shop = 1.0 if own_label else draw("of-the-shop").uniform(*HAS_A_REASON)
     of_a_shoe = draw("of-a-shoe").uniform(*HAS_A_REASON)
     middle = _middle_markup(costs, tags, opening)
     level = TRADE_MARKUP * (middle / TRADE_MARKUP) ** of_the_shop
@@ -567,6 +572,7 @@ def goods_of(
     appeal: Mapping[tuple[str, str], float],
     for_the_cold: float = 0.5,
     price_elsewhere: bool = False,
+    own_label: bool = False,
 ) -> Goods:
     """The goods of one shop. Without seasons every style is for all year.
 
@@ -594,7 +600,9 @@ def goods_of(
     if not prices_matter:
         return goods
     if price_elsewhere:
-        known = prices_elsewhere(seed, store.store_id, goods.costs, goods.tags, goods.opening)
+        known = prices_elsewhere(
+            *(seed, store.store_id, goods.costs, goods.tags, goods.opening), own_label=own_label
+        )
         goods = replace(goods, elsewhere=known)
     there = [item for item, day in launches.items() if day <= first]
     wanted = sum(appeal[item] for item in there)
