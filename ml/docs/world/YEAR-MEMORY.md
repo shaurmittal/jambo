@@ -52,7 +52,20 @@ A year counts only the shops that were open through it in both runs.
 - **About 6% less stock after two years, for the same sales.** It was not built to do that, and it does not end the creep by itself.
 - **No sign that shoppers find less.** For one size they do (above), so a loss of up to a point is not ruled out.
 - One more or one fewer closing says nothing in 29 shops.
-- **Not measured:** the third and the fourth year, where the third cloud Claude saw the stock creep, and shops above 800,000 dollars.
+- **Not measured:** shops above 800,000 dollars.
+
+## Four years
+
+Written down before it ran: if the stock of year four against year one is not at least 5% lower with it, it is no help against the creep. **It is no help.** 34 older small shops whose owners look at last year, each against itself (the same seeds, computed once):
+
+| | Year 1 | Year 2 | Year 3 | Year 4 |
+| --- | ---: | ---: | ---: | ---: |
+| Shops open in both runs | 31 | 22 | 12 | 11 |
+| Stock at the end, with against without | 0.96 | 0.95 | 0.96 | 0.96 |
+| Pairs sold | 1.00 | 1.01 | 1.03 | 1.03 |
+| Wishes met, points | -0.1 | 0.9 | 1.1 | 0.6 |
+
+The stock is about 4% lower in every year and not ever lower. Year four against year one it is 1.08 with it and 1.05 without. 23 of the 34 shops closed with it and 23 without it. The last three figures of the lower two rows rest on few shops, and only year three's wishes stand clear of zero.
 
 ## Tests
 
