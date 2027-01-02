@@ -65,6 +65,24 @@ In shops open to the last day it is the same picture, so it is not the closed on
 
 32 of the 51 dollars on top are in sizes that sell seven pairs or more. But six weeks of a best seller is thin and ten is nothing strange. So the first day has too little of what sells and too much of what does not, and the owner mends only the first half. **Sizes that sell two pairs a year or none are 57 of the 151 dollars after a year, and they were 45 of 100 on the first day. Nothing takes them away.** This fits what the third cloud Claude saw with the buying budget: with the slow shoes still there, a lid on buying starves the good ones.
 
+**In weeks of the first year's sales, at cost** (a founder's guide: 13 to 20 is usual, 20 to 26 slow):
+
+| Older shops | A quarter under | Middle | A quarter over |
+| --- | ---: | ---: | ---: |
+| First day | 14 | 19 | 24 |
+| After a year | 18 | 24 | 32 |
+
+In pairs it is 18 and 23. The third with the smallest sales goes from 19 to 29, the largest from 16 to 19.
+
+**Do old shoes leave?** Of the shoes that stood there on the first day in shops open for a year:
+
+| Pairs sold in the first year | Shoes | Gone after a year, of 100 | Pairs still there, for 100 on the first day |
+| --- | ---: | ---: | ---: |
+| None | 639 | 47 | 70 |
+| 1 to 10 | 3,829 | 24 | 87 |
+| 11 to 40 | 2,430 | 13 | 105 |
+| Over 40 | 1,939 | 8 | 142 |
+
 ## The arithmetic and the questions to learn
 
 | | Before | Now |
