@@ -120,6 +120,7 @@ def sized_range(
     habits: CatalogHabits = USUAL,
     own_sizes: bool = False,
     fits_sales: bool = False,
+    place: float | None = None,
 ) -> RangeDraw:
     """The range of a smaller or a mid-sized shop, or of an exception.
 
@@ -128,6 +129,9 @@ def sized_range(
 
     With fits_sales a shop too quiet for its kind has as many styles as the stock it means to hold
     is enough for, one pair of a size. Without it that is 40 weeks of sales for everybody.
+
+    place says where between the fewest and the most shoes of its kind a shop is, from 0 to 1
+    (stocks_as_meant.py). None: it is drawn.
     """
 
     def draw(name: str) -> Random:
@@ -158,7 +162,10 @@ def sized_range(
         kind = kinds[kinds.index(kind) - 1]
     low, high = min(kind[0], most), min(kind[1], most)
     # Half as many is as likely as twice as many.
-    styles = round(exp(draw("styles").uniform(log(low), log(high))))
+    if place is None:
+        styles = round(exp(draw("styles").uniform(log(low), log(high))))
+    else:
+        styles = round(exp(log(low) + place * log(high / low)))
     shop = {SMALLER: "smaller", MID_SIZED: "mid-sized"}.get(kind, "exception")
     return RangeDraw(weekly, 1.0, styles, styles, moved=False, shop=shop)
 
@@ -486,6 +493,7 @@ def catalog(
     for_the_cold: float = 0.5,
     own_sizes: bool = False,
     fits_sales: bool = False,
+    place: float | None = None,
     sheets: LineSheets | None = None,
     instead: Sequence[str] = (),
     passed: list[Variant] | None = None,
@@ -514,6 +522,7 @@ def catalog(
     (size_runs.py). The store has to be the one that with_size_runs gives.
 
     With fits_sales a quiet shop has no more styles than its stock is enough for (sized_range).
+    place is where it stands among the shops of its kind, and needs fits_sales.
 
     habits are the store's own (catalog_habits.py): how dear it is, how it prices, whom it buys
     from, and how deep and how well it buys. They hold for the styles of collections too.
@@ -540,6 +549,8 @@ def catalog(
         raise ValueError("renews is about what collections bring")
     if fits_sales and not shop_sizes:
         raise ValueError("fits_sales needs shop_sizes")
+    if place is not None and not (fits_sales and 0 <= place <= 1):
+        raise ValueError("place is from 0 to 1, and needs fits_sales")
     if type(collections) is not bool:
         raise ValueError("collections must be a boolean")
     if type(habits) is not CatalogHabits:
@@ -558,7 +569,9 @@ def catalog(
     adaptive = styles is None
     if styles is None:
         draw = sized_range if shop_sizes else drawn_range if own_range else usual_range
-        own = {"own_sizes": own_sizes, "fits_sales": fits_sales} if shop_sizes else {}
+        own = (
+            {"own_sizes": own_sizes, "fits_sales": fits_sales, "place": place} if shop_sizes else {}
+        )
         styles = draw(seed, store, habits=habits, **own).styles
     if type(styles) is not int or styles < 1:
         raise ValueError("styles must be a positive integer or None")

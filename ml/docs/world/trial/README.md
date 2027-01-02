@@ -34,3 +34,9 @@ It is here to be read beside the list in that paper. Do not merge it: it switche
 `slow-shoes-runtime.diff` is cut for `f47cbbab` of `ishnoor/gaps-prices` and has one thing: `slow_shoes` ([SLOW-SHOES.md](../SLOW-SHOES.md)), off by default and not in `REBUILT`. It needs `world/slow_shoes.py` of the same commit. Apply it with `git apply --3way`. The fingerprint `eb5db267` holds with it.
 
 `leaves-gaps-trial.diff` is the trial of [LEAVES-GAPS.md](../LEAVES-GAPS.md), on `afa77fd4` of `ishnoor/gaps-prices`. **Do not merge it.** It does nothing.
+
+`hopes-in-sales-runtime.diff` connects [HOPES-IN-SALES.md](../HOPES-IN-SALES.md), on `aa33f17b` of `ishnoor/gaps-prices`. The module and its own test are on `cloud/three-small-rules` already, so merge that branch first.
+
+`stocks-as-meant-runtime.diff` connects [STOCKS-AS-MEANT.md](../STOCKS-AS-MEANT.md), on `aa33f17b` of `ishnoor/gaps-prices`. The module, the argument in `catalog.py` and their test are on `cloud/three-small-rules` already, so merge that branch first.
+
+`stocks-and-hopes-after-year-memory.diff` is `stocks-as-meant-runtime.diff` and `hopes-in-sales-runtime.diff` in one, for a tree that has World lane's `year-memory-runtime.diff` already. Use this one **or** the two. The two do not fit on top of each other without a hand, because all three add a name to the same lists.
